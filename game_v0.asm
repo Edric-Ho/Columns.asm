@@ -11,13 +11,14 @@
   .eqv STATE_GAME_WIN   5
 
   # Key codes
-  .eqv KEY_ENTER  13          # Carriage Return
-  .eqv KEY_q    113           # Quit
-  .eqv KEY_UP     119         # Upward Arrow
-  .eqv KEY_DOWN   115         # Downward Arrow
+  .eqv KEY_ENTER  0xa          # Carriage Return
+  .eqv KEY_q      0x71         # Quit
+  .eqv KEY_UP     0x77         # Upward Arrow
+  .eqv KEY_DOWN   0x73         # Downward Arrow
 
-  # Framebuffer base address for Bitmap Display
+  # Framebuffer base address for Bitmap Diqsplay
   .eqv FB_BASE   0x10008000   
+
 
   # Keyboard MMIO
   .eqv KBD_MMIO  0xffff0000   # Base address
@@ -7418,44 +7419,51 @@ main:
     # Key Detection for Transition to Menu State
     j title_wait_loop
     nop
-    
 
 
 ############################################################
 # title_wait_loop
+
 # - Calls get_key (non-blocking)
 # - Ignores everything except Enter
 # - On Enter: goes to "next state"
 ############################################################
 title_wait_loop:
-    # v0 := get_key()d
-    jal  get_key
+    jal  get_key                 # v0 := get_key()
     nop
 
-    # If v0 == 0 → no key, keep looping
-    beq  $v0, $zero, title_wait_loop
+    beq  $v0, $zero, title_wait_loop  # no key → loop again
     nop
 
-    # If v0 == KEY_ESC → exit_game
-    li   $t1, KEY_q
+    # If v0 == 'q' (113) → exit_game
+    li   $t1, KEY_q              # t1 = 113
     beq  $v0, $t1, exit_game
     nop
 
-    # If v0 != KEY_ENTER → ignore and keep waiting
-    li   $t1, KEY_ENTER
+    # If v0 != Enter → ignore and keep waiting
+    li   $t1, KEY_ENTER          # t1 = 13
     bne  $v0, $t1, title_wait_loop
     nop
 
-    # Here: v0 == KEY_ENTER
-    # Set state = MAIN_MENU (we will implement menus later)
+    # If v0 == Enter → advance to after_title_enter
+    li   $t1, KEY_ENTER          # t1 = 13
     beq  $v0, $t1, after_title_enter
+    nop
 
-    # For now: just hang here – later we will jump to main_menu_loop
 
+# Here: v0 == KEY_ENTER
 after_title_enter:
+    # Set state = MAIN_MENU
     li   $t0, STATE_MAIN_MENU
     sw   $t0, game_state
-    
+
+    # Draw menu screen
+    jal  draw_menu               # just draw it once for now
+    nop
+
+    # TEMP: freeze so you can see it worked
+after_menu_freeze:
+    j    after_menu_freeze
     nop
 
 
@@ -7473,16 +7481,15 @@ after_title_enter:
 ############################################################
 get_key:
     # Load keyboard base address from data segment
-    lw   $t0, keyboard_address    # t0 = 0xffff0000
 
-    
-    lw   $t8, 0($t0)              # t8 = flag (0 or 1), 0 if no key pressed, otherwise key pressed
-    bne  $t8, 1, get_key_no_key   # if $t8 = flag != 1 → no key
+
+    lw   $t0, keyboard_address   # t0 = 0xffff0000
+
+    lw   $t8, 0($t0)             # t8 = flag (0 or 1), 0 if no key pressed, otherwise key pressed
+    bne  $t8, 1, get_key_no_key  # if $t8 = flag != 1 → no key
     nop
 
-    # A key was pressed:
-    lw   $v0, 4($t0)              # v0 = ASCII code
-    sw   $zero, 0($t0)            # clear the flag
+    lw   $v0, 4($t0)             # v0 = ASCII
     jr   $ra
     nop
 
@@ -7491,6 +7498,15 @@ get_key_no_key:
     jr   $ra
     nop
 
+get_key_respond_to_q:
+    j exit_game
+
+    
+###############################################################################################################
+#                                                                                                            ##
+#                                              Screen Painter                                                ##   
+#                                                                                                            ##
+###############################################################################################################
 
 ############################################################
 # draw_first_screen
@@ -7512,11 +7528,11 @@ draw_first_screen:
     la   $a1, First_Screen_PALETTE
 
     # Call paint_screen_indexed(a0, a1, a2)
-    jal  paint_screen_indexed
+    j  paint_screen_indexed   # used to be jal, with this keyword 
     nop
 
-    jr   $ra
-    nop
+    # jr   $ra
+    # nop
 
 
 ############################################################
@@ -7536,7 +7552,34 @@ draw_menu:
     subu $a2, $t0, $a0           # a2 = (END - START)
 
     # a1 := pointer to palette
-    la   $a1, First_Screen_PALETTE
+    la   $a1, Menu_PALETTE
+
+    # Call paint_screen_indexed(a0, a1, a2)
+    jal  paint_screen_indexed
+    nop
+
+    jr   $ra
+    nop
+
+
+############################################################
+# draw_menu
+#
+# Draws the menu screen using indexed palette image:
+#   a0 = &Menu_PIXELS
+#   a1 = &Menu_PALETTE
+#   a2 = number of pixels (END - START)
+############################################################
+draw_game_board:
+    # a0 := pointer to pixel indices
+    la   $a0, Game_Board_PIXELS
+
+    # Compute pixel_count = Menu_PIXELS_END - Menu_PIXELS
+    la   $t0, Game_Board_PIXELS_END
+    subu $a2, $t0, $a0           # a2 = (END - START)
+
+    # a1 := pointer to palette
+    la   $a1, Game_Board_PALETTE
 
     # Call paint_screen_indexed(a0, a1, a2)
     jal  paint_screen_indexed
@@ -7597,6 +7640,11 @@ paint_done:
     jr   $ra
     nop
 
+###############################################################################################################
+#                                                                                                            ##
+#                                          Game Exit Instruction                                             ##   
+#                                                                                                            ##
+###############################################################################################################
 
 ############################################################
 # exit_game
