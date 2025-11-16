@@ -12,13 +12,13 @@ Weights indicate importance:
 ## A. Engine / Framework Setup — 25% (CORE)
 
 ### A1. Title Screen Logic — 5% (CORE)
-- [ ] Draw first screen (`First_Screen_PIXELS` + palette)
-- [ ] Wait for Enter only
-- [ ] On Enter → `STATE_MAIN_MENU`
+- [X] Draw first screen (`First_Screen_PIXELS` + palette)
+- [X] Wait for Enter only
+- [X] On Enter → `STATE_MAIN_MENU`
 
 ### A2. Keyboard Input System — 5% (CORE)
-- [ ] Implement `get_key` using MMIO (`0xffff0000`)
-- [ ] Return ASCII for keys, 0 if no key
+- [X] Implement `get_key` using MMIO (`0xffff0000`)
+- [X] Return ASCII for keys, 0 if no key
 - [ ] Detect: Enter, q (quit), Up/Down/Left/Right, Rotate
 
 ### A3. Global State Machine — 5% (CORE)
