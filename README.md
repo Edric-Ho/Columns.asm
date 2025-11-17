@@ -19,7 +19,8 @@ Weights indicate importance:
 ### A2. Keyboard Input System — 5% (CORE)
 - [X] Implement `get_key` using MMIO (`0xffff0000`)
 - [X] Return ASCII for keys, 0 if no key
-- [ ] Detect: Enter, q (quit), Up/Down/Left/Right, Rotate
+- [X] Detect: Enter, q (quit), Up/Down/Left/Right
+    - [ ] Rotate
 
 ### A3. Global State Machine — 5% (CORE)
 Define and use:
@@ -27,30 +28,31 @@ Define and use:
 - [ ] Main loop branches by `game_state`
 
 ### A4. Screen Drawing / Blitters — 5% (CORE)
-- [ ] Working `paint_screen_indexed`
-- [ ] Implement:
+- [X] Working `paint_screen_indexed`
+- [X] Implement:
   - `draw_first_screen`
   - `draw_menu_screen`
   - `draw_diff_menu_screen`
   - `draw_game_screen`
-  - `draw_game_over_screen`
-  - `draw_game_win_screen`
+  
+- [ ] `draw_game_over_screen`
+- [ ] `draw_game_win_screen`
 
 ### A5. Menu Arrow / Cursor — 5% (CORE)
-- [ ] Arrow on menu
-- [ ] Moves with Up/Down
-- [ ] Only redraw arrow region
+- [X] Arrow on menu
+- [X] Moves with Up/Down
+- [X] Only redraw arrow region
 
 
 ## B. Menu System — 15% (CORE)
 
 ### B1. Main Menu Logic — 5% (CORE)
-- [ ] `main_menu_sel`: 0 = Arcade, 1 = Difficulty
+- [X] `main_menu_sel`: 0 = Arcade, 1 = Difficulty
 - [ ] Arcade → Easy → `STATE_PLAY`
 - [ ] Difficulty → `STATE_DIFF_MENU`
 
 ### B2. Difficulty Menu Logic — 5% (CORE)
-- [ ] `diff_menu_sel`: 0 = Easy, 1 = Medium, 2 = Hard
+- [X] `diff_menu_sel`: 0 = Easy, 1 = Medium, 2 = Hard, 3 = Extremely Hard
 - [ ] Enter sets `gravity_ms` and enters play
 
 ### B3. Difficulty Settings — 5% (CORE)
