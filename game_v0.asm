@@ -9,6 +9,9 @@
     .eqv SCREEN_W   320
     .eqv SCREEN_H   240
     
+    # Preview Gem
+    .eqv PREVIEW_STEP_Y  17   
+    
     # Gem sprite size
     .eqv GEM_W      14
     .eqv GEM_H      15
@@ -108,9 +111,23 @@
         # Stored as BYTES 0..5
         ################################################
                 .align 2
-          current_col_gems:
-              .word 0, 1, 2
+          current_col_gems:  .word 0, 1, 2
+          next_col_gems:     .word 3, 4, 5
 
+        ################################################
+        # Position of Preview Gems
+        ################################################
+          # preview position in pixels for NEXT column
+          PREVIEW_X: .word 90
+          PREVIEW_Y: .word 10
+
+          
+        ################################################
+        # Random Seed for Gems
+        ################################################
+          # RNG state
+          rng_state:        .word 123456789 
+          # any non-zero seed
         
         ################################################
         # Gem sprite pointer tables (WORDS)
@@ -149,7 +166,7 @@
           
           TEMPO_NUM_GAME:    .word 7
           TEMPO_DEN_GAME:    .word 2
-        
+      
       
       ################################################################################################################
       ##                                            First Screen                                                    ## 
@@ -12948,6 +12965,10 @@
         # Run start game animation / tempo setup
         jal  start_game_sequence
         nop
+
+        # Init falling + preview columns
+        jal  game_init
+        nop
     
         # Draw first gameplay frame (board + column)
         jal  game_draw_frame
@@ -12956,6 +12977,7 @@
         # Then hand control to dispatcher (PLAY → game_loop)
         j    state_dispatch
         nop
+
     
     ############################################################
     # main_menu_goto_diff
@@ -12987,7 +13009,7 @@
   
   ###############################################################################################################
   #                                                                                                            ##
-  #                                           Difficulty Menu Logic                                            ##   
+  #                                          Difficulty Menu Logic                                             ##   
   #                                                                                                            ##
   ###############################################################################################################
     ############################################################
@@ -13164,6 +13186,10 @@
         # run common start-game animation / tempo setup
         jal  start_game_sequence
         nop
+
+        # Init falling + preview columns
+        jal  game_init
+        nop
     
         # Draw first gameplay frame (board + column)
         jal  game_draw_frame
@@ -13172,7 +13198,7 @@
         # then go through dispatcher
         j    state_dispatch
         nop
-  
+
   
   ###############################################################################################################
   #                                                                                                            ##
@@ -13218,6 +13244,39 @@
           nop
 
       ############################################################
+      # game_init
+      #  - set initial fall_col / fall_row_bot
+      #  - randomize current_col_gems and next_col_gems
+      ############################################################
+      game_init:
+          addiu $sp, $sp, -4
+          sw    $ra, 0($sp)
+      
+          # center column: fall_col = BOARD_COLS / 2
+          li    $t0, BOARD_COLS        # 6
+          srl   $t0, $t0, 1            # 3
+          sw    $t0, fall_col
+      
+          # bottom row so that top of column is visible
+          li    $t1, 2                 # bottom row index = 2
+          sw    $t1, fall_row_bot
+      
+          # current column (falling)
+          la    $a0, current_col_gems
+          jal   fill_column_random
+          nop
+      
+          # next column (preview)
+          la    $a0, next_col_gems
+          jal   fill_column_random
+          nop
+      
+          lw    $ra, 0($sp)
+          addiu $sp, $sp, 4
+          jr    $ra
+          nop
+
+      ############################################################
       # game_draw_frame
       #  - Draw one full gameplay frame:
       #      * game board background
@@ -13234,6 +13293,10 @@
       
           # draw current falling 3-gem column
           jal  draw_column_sprites
+          nop
+          
+          # Next-column preview
+          jal  draw_preview_column      
           nop
       
           # restore $ra and return to caller (main_menu_arcade / diff_start_game / gl_redraw)
@@ -13269,9 +13332,9 @@
           beq  $v0, $t2, exit_game
           nop
       
-          # W → move up
+          # W → permutating gems
           li   $t2, KEY_UP
-          beq  $v0, $t2, gem_move_up
+          beq  $v0, $t2, gem_rotate
           nop
       
           # S → move down
@@ -13396,6 +13459,27 @@
           gem_no_down:
               j    gl_redraw
               nop
+
+      ############################################################
+      # gem_rotate:
+      #  - Cycle (top, mid, bottom) in current_col_gems
+      #  - Here: [top, mid, bot] → [mid, bot, top]
+      ############################################################
+      gem_rotate:
+          la   $t0, current_col_gems
+      
+          lw   $t1, 0($t0)      # top
+          lw   $t2, 4($t0)      # mid
+          lw   $t3, 8($t0)      # bot
+      
+          # new_top = mid, new_mid = bot, new_bot = top
+          sw   $t2, 0($t0)
+          sw   $t3, 4($t0)
+          sw   $t1, 8($t0)
+      
+          j    gl_redraw        # redraw board + column + preview
+          nop
+
   
   ###############################################################################################################
   #                                                                                                            ##
@@ -13584,6 +13668,7 @@
           sw   $t3, TEMPO_DEN_ACTIVE
           jr   $ra
           nop
+
   
   ###############################################################################################################
   #                                                                                                            ##
@@ -13905,6 +13990,7 @@
     
         jr   $ra
         nop
+
     
   ###############################################################################################################
   #                                                                                                            ##
@@ -14132,6 +14218,203 @@
         lw    $ra, 12($sp)
         addiu $sp, $sp, 16
     
+        jr    $ra
+        nop
+
+    ############################################################
+    # rng_next
+    #   v0 = new pseudo-random 32-bit value
+    ############################################################
+    rng_next:
+        lw   $t0, rng_state
+    
+        # LCG: X_{n+1} = (1103515245 * X_n + 12345) mod 2^32
+        li   $t1, 1103515245
+        li   $t2, 12345
+    
+        multu $t0, $t1
+        mflo  $t0
+        addu  $t0, $t0, $t2
+    
+        sw    $t0, rng_state
+        move  $v0, $t0
+        jr    $ra
+        nop
+        
+    ############################################################
+    # rand_gem
+    #   returns a random gem ID in 0..NUM_GEM_TYPES-1
+    #   result in v0
+    ############################################################
+    rand_gem:
+        addiu $sp, $sp, -4
+        sw    $ra, 0($sp)
+    
+        # syscall 42: random int in [0, a1)
+        li    $v0, 42         # random int up to max
+        li    $a0, 0          # RNG id = 0
+        li    $a1, NUM_GEM_TYPES  # max = 6 → 0..5
+        syscall               # result in a0
+    
+        move  $v0, $a0        # move result into v0
+    
+        lw    $ra, 0($sp)
+        addiu $sp, $sp, 4
+        jr    $ra
+        nop
+    
+    ############################################################
+    # fill_column_random(a0)
+    #   a0 = pointer to 3-word gem array
+    #   Fills [0], [1], [2] with random gem IDs
+    ############################################################
+    fill_column_random:
+    addiu $sp, $sp, -8
+    sw    $ra, 4($sp)
+    sw    $s0, 0($sp)
+
+    move  $s0, $a0          # base pointer (callee-saved)
+
+    jal   rand_gem
+    nop
+    sw    $v0, 0($s0)
+
+    jal   rand_gem
+    nop
+    sw    $v0, 4($s0)
+
+    jal   rand_gem
+    nop
+    sw    $v0, 8($s0)
+
+    lw    $s0, 0($sp)
+    lw    $ra, 4($sp)
+    addiu $sp, $sp, 8
+    jr    $ra
+    nop
+
+
+    # ############################################################
+    # # draw_preview_column
+    # #  - Draws 3 stacked gems for NEXT column at preview area
+    # #    Uses:
+    # #       next_col_gems[0..2]
+    # #       PREVIEW_X, PREVIEW_Y
+    # #    With PREVIEW_X=90, PREVIEW_Y=10, PREVIEW_STEP_Y=22:
+    # #       (90,10), (90,32), (90,54)
+    # ############################################################
+    # draw_preview_column:
+    #     addiu $sp, $sp, -16
+    #     sw    $ra, 12($sp)
+    #     sw    $s0, 8($sp)
+    #     sw    $s1, 4($sp)
+    
+    #     # Base pointer to next_col_gems
+    #     la    $s0, next_col_gems      # &next_col_gems[0]
+    
+    #     # x, initial y
+    #     lw    $s1, PREVIEW_X          # x
+    #     lw    $t0, PREVIEW_Y          # y_top
+    
+    #     ################################################
+    #     # TOP gem at (x, y)
+    #     ################################################
+    #     lw    $t1, 0($s0)             # gemID[0]
+    #     move  $a0, $s1                # x
+    #     move  $a1, $t0                # y
+    #     move  $a2, $t1                # gemID
+    #     jal   draw_gem_sprite_at_xy
+    #     nop
+    
+    #     ################################################
+    #     # MID gem at (x, y + PREVIEW_STEP_Y)
+    #     ################################################
+    #     addiu $t0, $t0, PREVIEW_STEP_Y
+    #     lw    $t1, 4($s0)             # gemID[1]
+    #     move  $a0, $s1
+    #     move  $a1, $t0
+    #     move  $a2, $t1
+    #     jal   draw_gem_sprite_at_xy
+    #     nop
+    
+    #     ################################################
+    #     # BOT gem at (x, y + 2 * PREVIEW_STEP_Y)
+    #     ################################################
+    #     addiu $t0, $t0, PREVIEW_STEP_Y
+    #     lw    $t1, 8($s0)             # gemID[2]
+    #     move  $a0, $s1
+    #     move  $a1, $t0
+    #     move  $a2, $t1
+    #     jal   draw_gem_sprite_at_xy
+    #     nop
+    
+    #     # Restore and return
+    #     lw    $s1, 4($sp)
+    #     lw    $s0, 8($sp)
+    #     lw    $ra, 12($sp)
+    #     addiu $sp, $sp, 16
+    #     jr    $ra
+    #     nop
+
+    ############################################################
+    # draw_preview_column
+    #  - Draws 3 stacked gems for NEXT column at preview area
+    #    Uses:
+    #       next_col_gems[0..2]
+    #       PREVIEW_X, PREVIEW_Y
+    ############################################################
+    draw_preview_column:
+        addiu $sp, $sp, -20
+        sw    $ra, 16($sp)
+        sw    $s0, 12($sp)
+        sw    $s1, 8($sp)
+        sw    $s2, 4($sp)
+    
+        # Base pointer to next_col_gems
+        la    $s0, next_col_gems      # &next_col_gems[0]
+    
+        # x, initial y (use saved regs so jal can't break them)
+        lw    $s1, PREVIEW_X          # x
+        lw    $s2, PREVIEW_Y          # y_top
+    
+        ################################################
+        # TOP gem at (x, y)
+        ################################################
+        lw    $t1, 0($s0)             # gemID[0]
+        move  $a0, $s1                # x
+        move  $a1, $s2                # y
+        move  $a2, $t1                # gemID
+        jal   draw_gem_sprite_at_xy
+        nop
+    
+        ################################################
+        # MID gem at (x, y + PREVIEW_STEP_Y)
+        ################################################
+        addiu $s2, $s2, PREVIEW_STEP_Y
+        lw    $t1, 4($s0)             # gemID[1]
+        move  $a0, $s1
+        move  $a1, $s2
+        move  $a2, $t1
+        jal   draw_gem_sprite_at_xy
+        nop
+    
+        ################################################
+        # BOT gem at (x, y + 2 * PREVIEW_STEP_Y)
+        ################################################
+        addiu $s2, $s2, PREVIEW_STEP_Y
+        lw    $t1, 8($s0)             # gemID[2]
+        move  $a0, $s1
+        move  $a1, $s2
+        move  $a2, $t1
+        jal   draw_gem_sprite_at_xy
+        nop
+    
+        # Restore and return
+        lw    $s2, 4($sp)
+        lw    $s1, 8($sp)
+        lw    $s0, 12($sp)
+        lw    $ra, 16($sp)
+        addiu $sp, $sp, 20
         jr    $ra
         nop
   
