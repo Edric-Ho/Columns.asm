@@ -10,7 +10,7 @@
     .eqv SCREEN_H   240
     .eqv GEM_EMPTY      -1       # empty board cell
     .eqv BOARD_CELLS    78       # 13 * 6
-    .eqv LOCK_DELAY_MS  500     # 2 seconds lock time
+    .eqv LOCK_DELAY_MS  500      # 2 seconds lock time
     
     # Preview Gem
     .eqv PREVIEW_STEP_Y  17   
@@ -54,7 +54,7 @@
     # Uses (delta_ms, pitch, duration_ms) data as melody_events
     .eqv SYS_TIME   30      # get time in ms
     .eqv SYS_MIDI   31      # MIDI Out (async)
-    .eqv SYS_SLEEP  32      # sleep(ms)   (you already use v0=32)
+    .eqv SYS_SLEEP  32      # sleep(ms)   (already use v0=32)
 
    
   
@@ -66,7 +66,6 @@
     ############################################################
     .eqv TEMPO_NUM  4      # 1x speed (numerator)
     .eqv TEMPO_DEN  5      # 1x speed (denominator)
-    # Examples:
     #   2 / 1 → 2.0x speed (faster)
     #   1 / 2 → 0.5x speed (slower)
     #   3 / 2 → 1.5x speed
@@ -13160,7 +13159,7 @@
         nop
     
     
-    # You can tune these values later; they're just starting gravity.
+    # Gravity Settings by Different Level and then Jump to Start Game
     diff_set_normal:
         li   $t2, 800          # ms between drops at start
         sw   $t2, gravity_ms
@@ -13231,20 +13230,20 @@
           addiu $sp, $sp, -4
           sw    $ra, 0($sp)
       
-          # 1) Draw "GAME START" board
+          # 1. Draw "GAME START" board
           jal   draw_game_start_board
           nop
       
-          # 2) small delay
+          # 2. small delay
           li    $v0, 32
           li    $a0, 1000
           syscall
       
-          # 3) Draw actual game board
+          # 3. Draw actual game board
           jal   draw_game_board
           nop
       
-          # 4) Switch to gameplay tempo (7/2)
+          # 4. Switch to gameplay tempo (7/2)
           jal   music_set_game_tempo
           nop
       
@@ -13355,15 +13354,15 @@
       #  - Later: also handles gravity, lock, line clear, game over, etc.
       ############################################################
       game_loop:
-          # 1) keep BGM going (includes small 10ms sleep inside)
+          # 1. keep BGM going (includes small 10ms sleep inside)
           jal  music_update
           nop
           
-          # 1.5) update gravity / lock state
+          # 1.5 update gravity / lock state
           jal  game_update_gravity
           nop
       
-          # 2) read key (non-blocking)
+          # 2. read key (non-blocking)
           jal  get_key
           nop
       
@@ -13524,24 +13523,101 @@
       gem_no_left:
           j    gl_redraw
           nop
+
       ############################################################
-      # gem_move_right: fall_col++
+      # gem_move_right: attempt to move column one cell right
+      #  - blocks move if:
+      #      * would go past right wall, or
+      #      * any of the 3 target cells in board_gems is non-empty
       ############################################################
-          gem_move_right:
-              lw   $t0, fall_col
-              addi $t0, $t0, 1
-          
-              # right edge: col <= BOARD_COLS-1
-              li   $t3, BOARD_COLS
-              addi $t3, $t3, -1          # t3 = BOARD_COLS - 1
-              bgt  $t0, $t3, gem_no_right
-              nop
-          
-              sw   $t0, fall_col
-          
-          gem_no_right:
-              j    gl_redraw
-              nop
+      gem_move_right:
+          # try_col = fall_col + 1
+          lw   $t0, fall_col
+          addi $t0, $t0, 1               # t0 = try_col
+      
+          # Wall check: if try_col > BOARD_COLS-1 → no move
+          li   $t4, BOARD_COLS
+          addi $t4, $t4, -1              # last valid col = BOARD_COLS-1
+          bgt  $t0, $t4, gem_no_right
+          nop
+      
+          # Preload constants
+          li   $t4, BOARD_COLS
+          li   $t5, BOTTOM_ROW
+          li   $t6, GEM_EMPTY
+      
+          # bottom row of column
+          lw   $t1, fall_row_bot         # t1 = row_bot
+      
+          ################################################
+          # ---- check bottom cell (row_bot, try_col) ----
+          ################################################
+          move $t2, $t1                  # t2 = row
+          bltz $t2, gr_check_mid         # if row < 0 → skip
+          nop
+          bgt  $t2, $t5, gr_check_mid    # if row > BOTTOM_ROW → skip
+          nop
+      
+          mul  $t3, $t2, $t4             # row * BOARD_COLS
+          addu $t3, $t3, $t0             # + try_col
+          sll  $t3, $t3, 2               # *4 bytes
+      
+          la   $t7, board_gems
+          addu $t7, $t7, $t3
+          lw   $t8, 0($t7)               # gemID at (row, try_col)
+      
+          bne  $t8, $t6, gem_no_right    # if not GEM_EMPTY → block move
+          nop
+      
+      gr_check_mid:
+          ################################################
+          # ---- check mid cell (row_bot-1, try_col) ----
+          ################################################
+          addi $t2, $t1, -1              # row_mid
+          bltz $t2, gr_check_top
+          nop
+          bgt  $t2, $t5, gr_check_top
+          nop
+      
+          mul  $t3, $t2, $t4
+          addu $t3, $t3, $t0
+          sll  $t3, $t3, 2
+      
+          la   $t7, board_gems
+          addu $t7, $t7, $t3
+          lw   $t8, 0($t7)
+      
+          bne  $t8, $t6, gem_no_right
+          nop
+      
+      gr_check_top:
+          ################################################
+          # ---- check top cell (row_bot-2, try_col) ----
+          ################################################
+          addi $t2, $t1, -2              # row_top
+          bltz $t2, gr_commit_right
+          nop
+          bgt  $t2, $t5, gr_commit_right
+          nop
+      
+          mul  $t3, $t2, $t4
+          addu $t3, $t3, $t0
+          sll  $t3, $t3, 2
+      
+          la   $t7, board_gems
+          addu $t7, $t7, $t3
+          lw   $t8, 0($t7)
+      
+          bne  $t8, $t6, gem_no_right
+          nop
+      
+      gr_commit_right:
+          # All checks passed → commit move
+          sw   $t0, fall_col
+      
+      gem_no_right:
+          j    gl_redraw
+          nop
   
       ############################################################
       # gem_move_up: fall_row_bot--
@@ -13562,24 +13638,50 @@
           gem_no_up:
               j    gl_redraw
               nop
-  
+
       ############################################################
-      # gem_move_down: fall_row_bot++
-      # keep bottom <= BOTTOM_ROW
+      # gem_move_down: soft-drop one cell (S key)
+      #  - uses same vertical collision rule as gravity:
+      #      * blocked at bottom row
+      #      * blocked if cell below is non-empty in board_gems
       ############################################################
-          gem_move_down:
-              lw   $t0, fall_row_bot
-              addi $t0, $t0, 1
-          
-              li   $t3, BOTTOM_ROW        # BOARD_ROWS-1
-              bgt  $t0, $t3, gem_no_down
-              nop
-          
-              sw   $t0, fall_row_bot
-          
-          gem_no_down:
-              j    gl_redraw
-              nop
+      gem_move_down:
+          # current position
+          lw   $t0, fall_row_bot        # bottom row
+          lw   $t1, fall_col            # column
+      
+          # if already on bottom row → no move
+          li   $t2, BOTTOM_ROW
+          beq  $t0, $t2, gem_no_down
+          nop
+      
+          # row_below = fall_row_bot + 1
+          addiu $t3, $t0, 1
+      
+          # index = row_below * BOARD_COLS + fall_col
+          li   $t4, BOARD_COLS
+          mul  $t5, $t3, $t4
+          addu $t5, $t5, $t1
+          sll  $t5, $t5, 2
+      
+          la   $t6, board_gems
+          addu $t6, $t6, $t5
+          lw   $t7, 0($t6)              # cell below bottom gem
+      
+          li   $t8, GEM_EMPTY
+          bne  $t7, $t8, gem_no_down    # if occupied → cannot move down
+          nop
+      
+          # below is empty and not bottom → move down
+          addiu $t0, $t0, 1
+          sw    $t0, fall_row_bot
+      
+          # optional: if you want S to "cancel" any lock timer:
+          sw    $zero, lock_deadline
+      
+      gem_no_down:
+          j     gl_redraw
+          nop
 
       ############################################################
       # gem_rotate:
@@ -13607,14 +13709,6 @@
       #      * auto-drop the falling column every gravity_ms
       #      * handle 2s lock delay when touching ground/stack
       ############################################################
-      # game_update_gravity:ss
-      #     addiu $sp, $sp, -4
-      #     sw    $ra, 0($sp)
-  
-      #     # now_ms = SYS_TIME
-      #     li    $v0, SYS_TIME
-      #     syscall
-      #     move  $t0, $v0             # t0 = now (ms)
       game_update_gravity:
           addiu $sp, $sp, -4
           sw    $ra, 0($sp)
@@ -14016,10 +14110,10 @@
     
     
       mu_advance_only:
-          addiu $t0, $t0, 12
-          sw   $t0, music_ptr
-          jr   $ra
-          nop
+        addiu $t0, $t0, 12
+        sw   $t0, music_ptr
+        jr   $ra
+        nop
     
       mu_return:
         jr   $ra
@@ -14829,6 +14923,7 @@
             addiu $sp, $sp, 4
             jr    $ra
             nop
+
   
   ###############################################################################################################
   #                                                                                                            ##
