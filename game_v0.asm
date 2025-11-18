@@ -12745,7 +12745,7 @@
       nop
   
       li   $t1, STATE_PLAY
-      beq  $t0, $t1, control_gem_loop
+      beq  $t0, $t1, game_loop
       nop
   
       # Fallback: unknown state → just exit (or loop)
@@ -12940,7 +12940,7 @@
         # default gravity if player chose Arcade directly
         li   $t2, 800
         sw   $t2, gravity_ms
-  
+    
         # Set state to PLAY
         li   $t0, STATE_PLAY
         sw   $t0, game_state
@@ -12948,11 +12948,14 @@
         # Run start game animation / tempo setup
         jal  start_game_sequence
         nop
-  
-        # Then hand control to dispatcher (PLAY → control_gem_loop)
-        j    state_dispatch
+    
+        # Draw first gameplay frame (board + column)
+        jal  game_draw_frame
         nop
     
+        # Then hand control to dispatcher (PLAY → game_loop)
+        j    state_dispatch
+        nop
     
     ############################################################
     # main_menu_goto_diff
@@ -13154,17 +13157,21 @@
     #  - (later) call game_init + game_loop
     ############################################################
     diff_start_game:
-      # state already decided: PLAY
-      li   $t0, STATE_PLAY
-      sw   $t0, game_state
-  
-      # run common start-game animation / tempo setup
-      jal  start_game_sequence
-      nop
-  
-      # then go through dispatcher
-      j    state_dispatch
-      nop
+        # state already decided: PLAY
+        li   $t0, STATE_PLAY
+        sw   $t0, game_state
+    
+        # run common start-game animation / tempo setup
+        jal  start_game_sequence
+        nop
+    
+        # Draw first gameplay frame (board + column)
+        jal  game_draw_frame
+        nop
+    
+        # then go through dispatcher
+        j    state_dispatch
+        nop
   
   
   ###############################################################################################################
@@ -13172,43 +13179,223 @@
   #                                              Game Logic                                                    ##   
   #                                                                                                            ##
   ###############################################################################################################
-    ############################################################
-    # start_game_sequence
-    #  - Draws the "GAME START" board
-    #  - Waits a bit
-    #  - Draws the normal game board
-    #  - Sets tempo for gameplay
-    #  - Returns to caller (diff_start_game / main_menu_arcade)
-    ############################################################
-    start_game_sequence:
-        # Save caller's $ra on stack
-        addiu $sp, $sp, -4
-        sw    $ra, 0($sp)
-    
-        # 1) Draw "GAME START" board
-        jal   draw_game_start_board
-        nop
-    
-        # 2) small delay
-        li    $v0, 32
-        li    $a0, 1000
-        syscall
-    
-        # 3) Draw actual game board
-        jal   draw_game_board
-        nop
-    
-        # 4) Change tempo to 7/2 for gameplay
-        li    $t2, 7
-        sw    $t2, TEMPO_NUM_ACTIVE
-        li    $t3, 2
-        sw    $t3, TEMPO_DEN_ACTIVE
-    
-        # Restore caller's $ra and return
-        lw    $ra, 0($sp)
-        addiu $sp, $sp, 4
-        jr    $ra
-        nop
+      ############################################################
+      # start_game_sequence
+      #  - Draws the "GAME START" board
+      #  - Waits a bit
+      #  - Draws the normal game board
+      #  - Sets tempo for gameplay
+      #  - Returns to caller (diff_start_game / main_menu_arcade)
+      ############################################################
+        start_game_sequence:
+          addiu $sp, $sp, -4
+          sw    $ra, 0($sp)
+      
+          # 1) Draw "GAME START" board
+          jal   draw_game_start_board
+          nop
+      
+          # 2) small delay
+          li    $v0, 32
+          li    $a0, 1000
+          syscall
+      
+          # 3) Draw actual game board
+          jal   draw_game_board
+          nop
+      
+          # 4) Switch to gameplay tempo (7/2)
+          jal   music_set_game_tempo
+          nop
+      
+          # (optionally) draw initial frame later when we add init_columns
+          # jal   game_draw_frame
+          # nop
+      
+          lw    $ra, 0($sp)
+          addiu $sp, $sp, 4
+          jr    $ra
+          nop
+
+      ############################################################
+      # game_draw_frame
+      #  - Draw one full gameplay frame:
+      #      * game board background
+      #      * current falling column
+      #  - Later: also draw locked board, preview, score, etc.
+      ############################################################
+      game_draw_frame:
+          addiu $sp, $sp, -4
+          sw    $ra, 0($sp)
+
+          # redraw game board (background)
+          jal  draw_game_board
+          nop
+      
+          # draw current falling 3-gem column
+          jal  draw_column_sprites
+          nop
+      
+          # restore $ra and return to caller (main_menu_arcade / diff_start_game / gl_redraw)
+          lw    $ra, 0($sp)
+          addiu $sp, $sp, 4
+          jr    $ra
+          nop
+
+      ############################################################
+      # game_loop (STATE_PLAY)
+      #  - Main gameplay loop:
+      #      * updates music
+      #      * reads input
+      #      * on movement → update position + redraw frame once
+      #      * on idle → small sleep, keep framebuffer as-is
+      #  - Later: also handles gravity, lock, line clear, game over, etc.
+      ############################################################
+      game_loop:
+          # 1) keep BGM going (includes small 10ms sleep inside)
+          jal  music_update
+          nop
+      
+          # 2) read key (non-blocking)
+          jal  get_key
+          nop
+      
+          # No key → idle (no redraw, just small sleep)
+          beq  $v0, $zero, gl_idle
+          nop
+      
+          # Q → exit
+          li   $t2, KEY_q
+          beq  $v0, $t2, exit_game
+          nop
+      
+          # W → move up
+          li   $t2, KEY_UP
+          beq  $v0, $t2, gem_move_up
+          nop
+      
+          # S → move down
+          li   $t2, KEY_DOWN
+          beq  $v0, $t2, gem_move_down
+          nop
+      
+          # A → move left
+          li   $t2, KEY_LEFT
+          beq  $v0, $t2, gem_move_left
+          nop
+      
+          # D → move right
+          li   $t2, KEY_RIGHT
+          beq  $v0, $t2, gem_move_right
+          nop
+      
+          # Anything else → treat as idle
+          j    gl_idle
+          nop
+      
+      ############################################################
+      # gl_redraw:
+      #  - Called after we changed fall_row_bot / fall_col
+      #  - Draws one frame, then returns to game_loop
+      ############################################################
+      gl_redraw:
+          jal  game_draw_frame
+          nop
+      
+          # small delay so frame is visible
+          li   $v0, 32        # SYS_SLEEP
+          li   $a0, 30        # 30 ms
+          syscall
+      
+          j    game_loop
+          nop
+      
+      ############################################################
+      # gl_idle:
+      #  - No key / unrecognized key:
+      #    just idle for a bit, keep last frame on screen.
+      ############################################################
+        gl_idle:
+            li   $v0, 32        # SYS_SLEEP
+            li   $a0, 30        # 30 ms
+            syscall
+        
+            j    game_loop
+            nop
+
+      ############################################################
+      # gem_move_left: fall_col--
+      ############################################################
+          gem_move_left:
+              lw   $t0, fall_col
+              addi $t0, $t0, -1
+          
+              # clamp at left edge (col >= 0)
+              bltz $t0, gem_no_left
+              nop
+          
+              sw   $t0, fall_col
+          
+          gem_no_left:
+              j    gl_redraw
+              nop
+  
+      ############################################################
+      # gem_move_right: fall_col++
+      ############################################################
+          gem_move_right:
+              lw   $t0, fall_col
+              addi $t0, $t0, 1
+          
+              # right edge: col <= BOARD_COLS-1
+              li   $t3, BOARD_COLS
+              addi $t3, $t3, -1          # t3 = BOARD_COLS - 1
+              bgt  $t0, $t3, gem_no_right
+              nop
+          
+              sw   $t0, fall_col
+          
+          gem_no_right:
+              j    gl_redraw
+              nop
+  
+      ############################################################
+      # gem_move_up: fall_row_bot--
+      # keep whole column on-screen:
+      #   bottom >= 2  (so top = bottom-2 >= 0)
+      ############################################################
+          gem_move_up:
+              lw   $t0, fall_row_bot
+              addi $t0, $t0, -1
+          
+              li   $t3, 2                # min bottom row (so top >= 0)
+              slt  $t4, $t0, $t3         # t4 = 1 if t0 < 2
+              bne  $t4, $zero, gem_no_up
+              nop
+          
+              sw   $t0, fall_row_bot
+          
+          gem_no_up:
+              j    gl_redraw
+              nop
+  
+      ############################################################
+      # gem_move_down: fall_row_bot++
+      # keep bottom <= BOTTOM_ROW
+      ############################################################
+          gem_move_down:
+              lw   $t0, fall_row_bot
+              addi $t0, $t0, 1
+          
+              li   $t3, BOTTOM_ROW        # BOARD_ROWS-1
+              bgt  $t0, $t3, gem_no_down
+              nop
+          
+              sw   $t0, fall_row_bot
+          
+          gem_no_down:
+              j    gl_redraw
+              nop
   
   ###############################################################################################################
   #                                                                                                            ##
@@ -13241,149 +13428,6 @@
     get_key_respond_to_q:
         j exit_game
   
-    ############################################################
-    # control_gem_loop
-    #  - Draws 3-gem column at (fall_row_bot, fall_col)
-    #  - Uses real gem sprites
-    #  - Controls:
-    #      W: move up    (bottom row--)
-    #      S: move down  (bottom row++)
-    #      A: move left  (col--)
-    #      D: move right (col++)
-    #      Q: exit
-    ############################################################
-    control_gem_loop:
-        jal  music_update          # keep BGM going
-        nop
-  
-        # 1) redraw game board (clear old gems)
-        jal  draw_game_board
-        nop
-    
-        # 2) draw current 3-gem column
-        jal  draw_column_sprites
-        nop
-    
-        # 3) read key (non-blocking)
-        jal  get_key
-        nop
-    
-        # no key → redraw and poll again
-        beq  $v0, $zero, control_gem_loop
-        nop
-    
-        # Q → exit
-        li   $t2, KEY_q
-        beq  $v0, $t2, exit_game
-        nop
-    
-        # W → move up
-        li   $t2, KEY_UP
-        beq  $v0, $t2, gem_move_up
-        nop
-    
-        # S → move down
-        li   $t2, KEY_DOWN
-        beq  $v0, $t2, gem_move_down
-        nop
-    
-        # A → move left
-        li   $t2, KEY_LEFT
-        beq  $v0, $t2, gem_move_left
-        nop
-    
-        # D → move right
-        li   $t2, KEY_RIGHT
-        beq  $v0, $t2, gem_move_right
-        nop
-    
-        # anything else → ignore key, but still show gems
-        # small delay so we can actually see the frame
-        li   $v0, 32
-        li   $a0, 30
-        syscall
-        
-        # anything else → ignore
-        j    control_gem_loop
-        nop
-    
-    
-    ############################################################
-    # gem_move_left: fall_col--
-    ############################################################
-    gem_move_left:
-        lw   $t0, fall_col
-        addi $t0, $t0, -1
-    
-        # clamp at left edge (col >= 0)
-        bltz $t0, gem_no_left
-        nop
-    
-        sw   $t0, fall_col
-    
-    gem_no_left:
-        j    control_gem_loop
-        nop
-    
-    
-    ############################################################
-    # gem_move_right: fall_col++
-    ############################################################
-    gem_move_right:
-        lw   $t0, fall_col
-        addi $t0, $t0, 1
-    
-        # right edge: col <= BOARD_COLS-1
-        li   $t3, BOARD_COLS
-        addi $t3, $t3, -1          # t3 = BOARD_COLS - 1
-        bgt  $t0, $t3, gem_no_right
-        nop
-    
-        sw   $t0, fall_col
-    
-    gem_no_right:
-        j    control_gem_loop
-        nop
-    
-    
-    ############################################################
-    # gem_move_up: fall_row_bot--
-    # keep whole column on-screen:
-    #   bottom >= 2  (so top = bottom-2 >= 0)
-    ############################################################
-    gem_move_up:
-        lw   $t0, fall_row_bot
-        addi $t0, $t0, -1
-    
-        li   $t3, 2                # min bottom row (so top >= 0)
-        slt  $t4, $t0, $t3         # t4 = 1 if t0 < 2
-        bne  $t4, $zero, gem_no_up
-        nop
-    
-        sw   $t0, fall_row_bot
-    
-    gem_no_up:
-        j    control_gem_loop
-        nop
-    
-    
-    ############################################################
-    # gem_move_down: fall_row_bot++
-    # keep bottom <= BOTTOM_ROW
-    ############################################################
-    gem_move_down:
-        lw   $t0, fall_row_bot
-        addi $t0, $t0, 1
-    
-        li   $t3, BOTTOM_ROW        # BOARD_ROWS-1
-        bgt  $t0, $t3, gem_no_down
-        nop
-    
-        sw   $t0, fall_row_bot
-    
-    gem_no_down:
-        j    control_gem_loop
-        nop
   
   ###############################################################################################################
   #                                                                                                            ##
@@ -13394,7 +13438,11 @@
     # music_init
     #   - Initialize music pointer and virtual time
     ############################################################
-      music_init:
+    music_init:
+        # save caller's $ra (main)
+        addiu $sp, $sp, -4
+        sw    $ra, 0($sp)
+    
         la   $t0, melody_events
         sw   $t0, music_ptr
     
@@ -13402,15 +13450,14 @@
         sw   $t1, music_now
         sw   $t1, music_next_time
     
-        # default tempo: 5/4 (menu/title)
-        li   $t2, 5
-        sw   $t2, TEMPO_NUM_ACTIVE
-        li   $t3, 4
-        sw   $t3, TEMPO_DEN_ACTIVE
+        jal  music_set_menu_tempo
+        nop
     
+        # restore caller's $ra and return to main
+        lw    $ra, 0($sp)
+        addiu $sp, $sp, 4
         jr   $ra
         nop
-  
   
     ############################################################
     # music_update
@@ -13468,16 +13515,15 @@
         lw   $t7, TEMPO_NUM_ACTIVE   # NUM
         lw   $t8, TEMPO_DEN_ACTIVE   # DEN
     
-        # scale delta
-        mul  $t6, $t3, $t8           # base_delta * DEN
-        div  $t6, $t7
+        # scale delta: scaled_delta = base_delta * NUM / DEN
+        mul  $t6, $t3, $t7           # base_delta * NUM
+        div  $t6, $t8                # / DEN
         mflo $t3                     # t3 = scaled_delta
     
-        # scale duration
-        mul  $t6, $t5, $t8           # base_duration * DEN
-        div  $t6, $t7
+        # scale duration: scaled_duration = base_duration * NUM / DEN
+        mul  $t6, $t5, $t7           # base_duration * NUM
+        div  $t6, $t8                # / DEN
         mflo $t5                     # t5 = scaled_duration
-    
         ####################################################
         # next_time = now + scaled_delta
         ####################################################
@@ -13512,6 +13558,30 @@
           la   $t0, melody_events
           sw   $t0, music_ptr
           sw   $t9, music_next_time
+          jr   $ra
+          nop
+
+    ############################################################
+    # music_set_menu_tempo
+    #  - Use 5/4 for title + menus
+    ############################################################
+      music_set_menu_tempo:
+          li   $t2, 4
+          sw   $t2, TEMPO_NUM_ACTIVE
+          li   $t3, 6
+          sw   $t3, TEMPO_DEN_ACTIVE
+          jr   $ra
+          nop
+      
+    ############################################################
+    # music_set_game_tempo
+    #  - Use 10 for gameplay
+    ############################################################
+      music_set_game_tempo:
+          li   $t2, 1
+          sw   $t2, TEMPO_NUM_ACTIVE
+          li   $t3, 10
+          sw   $t3, TEMPO_DEN_ACTIVE
           jr   $ra
           nop
   
@@ -13981,228 +14051,89 @@
         addi $sp, $sp, 12
         jr   $ra
         nop
-    
-    
-    # ############################################################
-    # # draw_column_sprites
-    # #   - Draw 3 vertically stacked gem sprites
-    # #   - Uses:
-    # #       fall_row_bot  (bottom row index)
-    # #       fall_col      (column index)
-    # #   - For now, gem IDs are hardcoded: 0 (top), 1 (mid), 2 (bottom)
-    # ############################################################
-    # draw_column_sprites:
-    #     addi $sp, $sp, -4
-    #     sw   $ra, 0($sp)
-    
-    #     # load column & bottom row
-    #     lw   $t0, fall_col        # col
-    #     lw   $t1, fall_row_bot    # bottom row
-    
-    #     ################################################
-    #     # TOP GEM: row = bottom - 2, gemID = 0
-    #     ################################################
-    #     addi $t2, $t1, -2         # row for top gem
-    #     bltz $t2, dcs_skip_top
-    
-    #     move $a0, $t2             # row
-    #     move $a1, $t0             # col
-    #     li   $a2, 0               # gemID 0
-    #     jal  draw_gem_sprite_at_cell
-    #     nop
-    # dcs_skip_top:
-    
-    #     ################################################
-    #     # MID GEM: row = bottom - 1, gemID = 1
-    #     ################################################
-    #     addi $t2, $t1, -1         # row for mid gem
-    #     bltz $t2, dcs_skip_mid
-    
-    #     move $a0, $t2             # row
-    #     move $a1, $t0             # col
-    #     li   $a2, 1               # gemID 1
-    #     jal  draw_gem_sprite_at_cell
-    #     nop
-    # dcs_skip_mid:
-    
-    #     ################################################
-    #     # BOTTOM GEM: row = bottom, gemID = 2
-    #     ################################################
-    #     move $t2, $t1
-    #     bltz $t2, dcs_skip_bot
-    
-    #     move $a0, $t2             # row
-    #     move $a1, $t0             # col
-    #     li   $a2, 2               # gemID 2
-    #     jal  draw_gem_sprite_at_cell
-    #     nop
-    # dcs_skip_bot:
-    
-    #     lw   $ra, 0($sp)
-    #     addi $sp, $sp, 4
-    #     jr   $ra
-    #     nop
-    
-    # ############################################################
-    # # draw_column_sprites
-    # #  - Draw 3 vertically stacked gem sprites for current column
-    # #  - Uses:
-    # #       fall_row_bot  (bottom row index)
-    # #       fall_col      (column index)
-    # #       curr_col_gems[0..2] (top, mid, bottom gem IDs)
-    # ############################################################
-    # draw_column_sprites:
-    #     # Make a small stack frame to save $ra, $s0, $s1
-    #     addiu $sp, $sp, -12
-    #     sw    $ra, 8($sp)
-    #     sw    $s0, 4($sp)
-    #     sw    $s1, 0($sp)
-    
-    #     # Keep col & bottom row in callee-saved regs
-    #     lw    $s0, fall_col          # s0 = col
-    #     lw    $s1, fall_row_bot      # s1 = bottom row
-    
-    #     la    $t6, current_col_gems     # base pointer to gem IDs
-    
-    #     ################################################
-    #     # TOP GEM: row = bottom - 2, gemID = curr_col_gems[0]
-    #     ################################################
-    #     addi  $t0, $s1, -2           # t0 = row for top
-    #     bltz  $t0, dcs_skip_top
-    #     nop
-    
-    #     lw    $t1, 0($t6)            # gemID[0]
-    
-    #     move  $a0, $t0               # row
-    #     move  $a1, $s0               # col
-    #     move  $a2, $t1               # gemID
-    #     jal   draw_gem_sprite_at_cell
-    #     nop
-    # dcs_skip_top:
-    
-    #     ################################################
-    #     # MID GEM: row = bottom - 1, gemID = curr_col_gems[1]
-    #     ################################################
-    #     addi  $t0, $s1, -1           # t0 = row for mid
-    #     bltz  $t0, dcs_skip_mid
-    #     nop
-    
-    #     lw    $t1, 4($t6)            # gemID[1]
-    
-    #     move  $a0, $t0
-    #     move  $a1, $s0
-    #     move  $a2, $t1
-    #     jal   draw_gem_sprite_at_cell
-    #     nop
-    # dcs_skip_mid:
-    
-    #     ################################################
-    #     # BOTTOM GEM: row = bottom, gemID = curr_col_gems[2]
-    #     ################################################
-    #     move  $t0, $s1               # t0 = row for bottom
-    #     bltz  $t0, dcs_skip_bot
-    #     nop
-    
-    #     lw    $t1, 8($t6)            # gemID[2]
-    
-    #     move  $a0, $t0
-    #     move  $a1, $s0
-    #     move  $a2, $t1
-    #     jal   draw_gem_sprite_at_cell
-    #     nop
-    # dcs_skip_bot:
-    
-    #     # Restore saved regs and return
-    #     lw    $s1, 0($sp)
-    #     lw    $s0, 4($sp)
-    #     lw    $ra, 8($sp)
-    #     addiu $sp, $sp, 12
-    
-    #     jr    $ra
-    #     nop
 
-############################################################
-# draw_column_sprites
-#  - Draw 3 vertically stacked gem sprites for current column
-#  - Uses:
-#       fall_row_bot      (bottom row index)
-#       fall_col          (column index)
-#       current_col_gems  (3 bytes: top, mid, bottom gem IDs)
-############################################################
-draw_column_sprites:
-    # Save $ra, $s0, $s1, $s2
-    addiu $sp, $sp, -16
-    sw    $ra, 12($sp)
-    sw    $s0, 8($sp)
-    sw    $s1, 4($sp)
-    sw    $s2, 0($sp)
-
-    # Freeze col & bottom row in $s regs
-    lw    $s0, fall_col          # s0 = col
-    lw    $s1, fall_row_bot      # s1 = bottom row
-
-    # Freeze base pointer to current_col_gems in $s2
-    la    $s2, current_col_gems  # s2 = &current_col_gems[0]
-
-    ################################################
-    # TOP GEM: row = bottom - 2, gemID = current_col_gems[0]
-    ################################################
-    addi  $t0, $s1, -2           # t0 = row for top
-    bltz  $t0, dcs_skip_top
-    nop
-
-    lw    $t1, 0($s2)            # gemID[0] as byte
-
-    move  $a0, $t0               # row
-    move  $a1, $s0               # col
-    move  $a2, $t1               # gemID
-    jal   draw_gem_sprite_at_cell
-    nop
-dcs_skip_top:
-
-    ################################################
-    # MID GEM: row = bottom - 1, gemID = current_col_gems[1]
-    ################################################
-    addi  $t0, $s1, -1           # t0 = row for mid
-    bltz  $t0, dcs_skip_mid
-    nop
-
-    lw    $t1, 4($s2)           # gemID[1]
-
-    move  $a0, $t0
-    move  $a1, $s0
-    move  $a2, $t1
-    jal   draw_gem_sprite_at_cell
-    nop
-dcs_skip_mid:
-
-    ################################################
-    # BOTTOM GEM: row = bottom, gemID = current_col_gems[2]
-    ################################################
-    move  $t0, $s1               # t0 = row for bottom
-    bltz  $t0, dcs_skip_bot
-    nop
-
-    lw    $t1, 8($s2)            # gemID[2]
-
-    move  $a0, $t0
-    move  $a1, $s0
-    move  $a2, $t1
-    jal   draw_gem_sprite_at_cell
-    nop
-
-
-dcs_skip_bot:
-
-    # Restore and return
-    lw    $s2, 0($sp)
-    lw    $s1, 4($sp)
-    lw    $s0, 8($sp)
-    lw    $ra, 12($sp)
-    addiu $sp, $sp, 16
-
-    jr    $ra
-    nop
+    ############################################################
+    # draw_column_sprites
+    #  - Draw 3 vertically stacked gem sprites for current column
+    #  - Uses:
+    #       fall_row_bot      (bottom row index)
+    #       fall_col          (column index)
+    #       current_col_gems  (3 bytes: top, mid, bottom gem IDs)
+    ############################################################
+    draw_column_sprites:
+        # Save $ra, $s0, $s1, $s2
+        addiu $sp, $sp, -16
+        sw    $ra, 12($sp)
+        sw    $s0, 8($sp)
+        sw    $s1, 4($sp)
+        sw    $s2, 0($sp)
+    
+        # Freeze col & bottom row in $s regs
+        lw    $s0, fall_col          # s0 = col
+        lw    $s1, fall_row_bot      # s1 = bottom row
+    
+        # Freeze base pointer to current_col_gems in $s2
+        la    $s2, current_col_gems  # s2 = &current_col_gems[0]
+    
+        ################################################
+        # TOP GEM: row = bottom - 2, gemID = current_col_gems[0]
+        ################################################
+        addi  $t0, $s1, -2           # t0 = row for top
+        bltz  $t0, dcs_skip_top
+        nop
+    
+        lw    $t1, 0($s2)            # gemID[0] as byte
+    
+        move  $a0, $t0               # row
+        move  $a1, $s0               # col
+        move  $a2, $t1               # gemID
+        jal   draw_gem_sprite_at_cell
+        nop
+    dcs_skip_top:
+    
+        ################################################
+        # MID GEM: row = bottom - 1, gemID = current_col_gems[1]
+        ################################################
+        addi  $t0, $s1, -1           # t0 = row for mid
+        bltz  $t0, dcs_skip_mid
+        nop
+    
+        lw    $t1, 4($s2)           # gemID[1]
+    
+        move  $a0, $t0
+        move  $a1, $s0
+        move  $a2, $t1
+        jal   draw_gem_sprite_at_cell
+        nop
+    dcs_skip_mid:
+    
+        ################################################
+        # BOTTOM GEM: row = bottom, gemID = current_col_gems[2]
+        ################################################
+        move  $t0, $s1               # t0 = row for bottom
+        bltz  $t0, dcs_skip_bot
+        nop
+    
+        lw    $t1, 8($s2)            # gemID[2]
+    
+        move  $a0, $t0
+        move  $a1, $s0
+        move  $a2, $t1
+        jal   draw_gem_sprite_at_cell
+        nop
+    
+    
+    dcs_skip_bot:
+    
+        # Restore and return
+        lw    $s2, 0($sp)
+        lw    $s1, 4($sp)
+        lw    $s0, 8($sp)
+        lw    $ra, 12($sp)
+        addiu $sp, $sp, 16
+    
+        jr    $ra
+        nop
   
   ###############################################################################################################
   #                                                                                                            ##
