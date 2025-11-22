@@ -20,12 +20,12 @@ Weights indicate importance:
 - [X] Implement `get_key` using MMIO (`0xffff0000`)
 - [X] Return ASCII for keys, 0 if no key
 - [X] Detect: Enter, q (quit), Up/Down/Left/Right
-    - [ ] Rotate
+    - [X] Rotate
 
 ### A3. Global State Machine — 5% (CORE)
 Define and use:
 `STATE_TITLE`, `STATE_MAIN_MENU`, `STATE_DIFF_MENU`, `STATE_PLAY`, `STATE_GAME_OVER`, `STATE_GAME_WIN`
-- [ ] Main loop branches by `game_state`
+- [X] Main loop branches by `game_state`
 
 ### A4. Screen Drawing / Blitters — 5% (CORE)
 - [X] Working `paint_screen_indexed`
@@ -35,8 +35,8 @@ Define and use:
   - `draw_diff_menu_screen`
   - `draw_game_screen`
   
-- [ ] `draw_game_over_screen`
-- [ ] `draw_game_win_screen`
+- [X] `draw_game_over_screen`
+- [X] `draw_game_win_screen`
 
 ### A5. Menu Arrow / Cursor — 5% (CORE)
 - [X] Arrow on menu
@@ -48,59 +48,59 @@ Define and use:
 
 ### B1. Main Menu Logic — 5% (CORE)
 - [X] `main_menu_sel`: 0 = Arcade, 1 = Difficulty
-- [ ] Arcade → Easy → `STATE_PLAY`
-- [ ] Difficulty → `STATE_DIFF_MENU`
+- [X] Arcade → Easy → `STATE_PLAY`
+- [X] Difficulty → `STATE_DIFF_MENU`
 
 ### B2. Difficulty Menu Logic — 5% (CORE)
 - [X] `diff_menu_sel`: 0 = Easy, 1 = Medium, 2 = Hard, 3 = Extremely Hard
-- [ ] Enter sets `gravity_ms` and enters play
+- [X] Enter sets `gravity_ms` and enters play
 
 ### B3. Difficulty Settings — 5% (CORE)
-- Easy: 800 ms  
-- Medium: 500 ms  
-- Hard: 250 ms  
+- Easy: 400 ms  
+- Medium: 200 ms  
+- Hard: 150 ms  
 
 ## C. Board + Falling Columns — 35% (CORE)
 
 ### C1. Board Data Structure — 5% (CORE)
-- [ ] Board = 6×13 bytes
-- [ ] `0 = empty`, nonzero = color index
+- [X] Board = 6×13 bytes
+- [X] `0 = empty`, nonzero = color index
 
 ### C2. Falling & Next Column Data — 5% (CORE)
-- [ ] Track `current_x`, `current_y`, 3 gem colors
-- [ ] Next preview: `next_col0/1/2`
-- [ ] `game_init` resets board and score
+- [X] Track `current_x`, `current_y`, 3 gem colors
+- [X] Next preview: `next_col0/1/2`
+- [X] `game_init` resets board and score
 
 ### C3. Gravity Timer — 5% (CORE)
-- [ ] Track `last_drop_time`
-- [ ] Drop when Δt ≥ `gravity_ms`
+- [X] Track `last_drop_time`
+- [X] Drop when Δt ≥ `gravity_ms`
 
 ### C4. Movement & Permute — 10% (CORE)
-- [ ] Left/right movement + collision
-- [ ] Down = soft drop
-- [ ] Rotate = cycle 3 gems
+- [X] Left/right movement + collision
+- [X] Down = soft drop
+- [X] Rotate = cycle 3 gems
 
 ### C5. Collision & Locking — 5% (CORE)
-- [ ] If cannot fall → lock gems
-- [ ] Trigger match/clear
-- [ ] Spawn next column
+- [X] If cannot fall → lock gems
+- [X] Trigger match/clear
+- [X] Spawn next column
 
 ### C6. Rendering Columns & Board — 5% (CORE)
-- [ ] Draw board
-- [ ] Draw falling column
-- [ ] Draw next preview
-- [ ] Draw score
+- [X] Draw board
+- [X] Draw falling column
+- [X] Draw next preview
+- [X] Draw score
 
 
 ## D. Matching, Clearing, End Conditions — 15% (PLUS/CORE-ish)
 
 ### D1. Match Detection (3+ in a row) — 7% (PLUS)
-- [ ] Detect vertical, horizontal, `/` diagonal, `\` diagonal
+- [X] Detect vertical, horizontal, `/` diagonal, `\` diagonal
 
 ### D2. Clearing & Gravity — 5% (PLUS)
-- [ ] Clear matched cells
-- [ ] Drop gems downward
-- [ ] Allow chains
+- [X] Clear matched cells
+- [X] Drop gems downward
+- [X] Allow chains
 
 ### D3. Score & Win Condition — 3% (CORE-ish)
 - [ ] Score increments per gem
