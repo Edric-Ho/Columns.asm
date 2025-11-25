@@ -1,139 +1,127 @@
-# COLUMNS.ASM — Project Checklist
+# 🎮 Columns.asm 🎮 
+Columns.asm is a from-scratch recreation of SEGA’s Columns, built entirely in raw MIPS assembly for the Saturn/MARS simulator.
+This project implements a complete falling-gem puzzle engine, including menus, BGM, sprite rendering, matching logic, gravity, collision, and a state-machine architecture, all without high-level libraries. It is a full game written at the bare-metal level.
 
-A full breakdown of all required and optional components for building a Columns-style falling-gem puzzle game in **MIPS Assembly** (Saturn/MARS environment).
+<img width="700" height="500" alt="Screenshot 2025-11-25 at 17 19 51" src="https://github.com/user-attachments/assets/a3ee14ce-6cd6-4164-90dc-fefe9c3d4530" />
 
-Weights indicate importance:
+## 🎮 How to Play
 
-- **CORE** — required for a functional game  
-- **PLUS** — polish / higher marks  
-- **BONUS** — Sega-level features  
+You control a vertical stack of three falling gems. Move and rotate the column to match 3+ gems horizontally, vertically, or diagonally.
+
+Controls (Gameplay):
+- A — Move left
+- D — Move right
+- S — Soft-drop
+- W — Rotate gems
+- P — Pause / Resume
+- Q — Quit game
+- Enter — Confirm selections / start game
+
+Goal:
+Score points by clearing matches and surviving until the board fills up.
+Gravity speeds up as the game progresses.
 
 
-## A. Engine / Framework Setup — 25% (CORE)
+## 🌟 Current Features
 
-### A1. Title Screen Logic — 5% (CORE)
-- [X] Draw first screen (`First_Screen_PIXELS` + palette)
-- [X] Wait for Enter only
-- [X] On Enter → `STATE_MAIN_MENU`
+✅ Full Game State Machine
+- Title → Main Menu → Difficulty → Gameplay → Game Over → Back to Menu
+- All transitions implemented via dispatcher (state_dispatch).
 
-### A2. Keyboard Input System — 5% (CORE)
-- [X] Implement `get_key` using MMIO (`0xffff0000`)
-- [X] Return ASCII for keys, 0 if no key
-- [X] Detect: Enter, q (quit), Up/Down/Left/Right
-    - [X] Rotate
-
-### A3. Global State Machine — 5% (CORE)
-Define and use:
-`STATE_TITLE`, `STATE_MAIN_MENU`, `STATE_DIFF_MENU`, `STATE_PLAY`, `STATE_GAME_OVER`, `STATE_GAME_WIN`
-- [X] Main loop branches by `game_state`
-
-### A4. Screen Drawing / Blitters — 5% (CORE)
-- [X] Working `paint_screen_indexed`
-- [X] Implement:
-  - `draw_first_screen`
-  - `draw_menu_screen`
-  - `draw_diff_menu_screen`
-  - `draw_game_screen`
+✅ Complete Menu System
+- Title screen (press Enter to start)
+- Main menu: Arcade / Difficulty
+- Difficulty menu (Normal / Medium / Hard / Extreme)
+- Cursor arrows drawn dynamically (8×8 and 3×3 blitters)
   
-- [X] `draw_game_over_screen`
-- [X] `draw_game_win_screen`
+<img width="700" height="500" alt="Screenshot 2025-11-25 at 17 20 02" src="https://github.com/user-attachments/assets/626c6321-5e3e-46b0-bd2f-8874db18e70d" />
 
-### A5. Menu Arrow / Cursor — 5% (CORE)
-- [X] Arrow on menu
-- [X] Moves with Up/Down
-- [X] Only redraw arrow region
+<img width="700" height="500" alt="Screenshot 2025-11-25 at 17 20 11" src="https://github.com/user-attachments/assets/38877144-fe82-4beb-8ad1-cd5562b145dd" />
 
+✅ Gameplay Core
+- Falling 3-gem column
+- Preview gem column (next piece)
+- Movement, rotation, soft-drop
+- Fully fixed horizontal + vertical collision
+- Working gravity system (auto-drop)
+- Accelerating gravity (speeds up −25ms per piece down to a cap)
+- 
+<img width="700" height="500" alt="Screenshot 2025-11-25 at 17 20 25" src="https://github.com/user-attachments/assets/bca47812-0944-4997-beba-b15fdbbef198" />
 
-## B. Menu System — 15% (CORE)
+✅ Matching + Clearing System
+- Scans board for 3-in-a-row:
+- Horizontal
+- Vertical
+- Diagonal ↘
+- Diagonal ↙
+- Clears gems
+- Applies gravity to remaining pieces
+- Supports chain reactions (recursive match cycles)
+- Updates score (10 pts per gem cleared)
 
-### B1. Main Menu Logic — 5% (CORE)
-- [X] `main_menu_sel`: 0 = Arcade, 1 = Difficulty
-- [X] Arcade → Easy → `STATE_PLAY`
-- [X] Difficulty → `STATE_DIFF_MENU`
+✅ Visual Systems
+- Full framebuffer drawing at 0x10008000
+- Indexed palette blitting for:
+- Title screen
+- Main menu
+- Difficulty menu
+- Game board
+- Gem rendering (14×15 sprite blitter)
+- Preview gem rendering
+- Game Over screen + return to main menu
 
-### B2. Difficulty Menu Logic — 5% (CORE)
-- [X] `diff_menu_sel`: 0 = Easy, 1 = Medium, 2 = Hard, 3 = Extremely Hard
-- [X] Enter sets `gravity_ms` and enters play
+✅ Audio / BGM
+- Virtual-time MIDI engine using SYS_MIDI
+- Menu BGM: Coin_Filthy
+- Gameplay BGM: melody_events
+- Tempo system with adjustable numerator/denominator
+- Menus: 5/4 tempo
+- Gameplay: 7/2 tempo
+- Non-blocking music update every frame
 
-### B3. Difficulty Settings — 5% (CORE)
-- Easy: 400 ms  
-- Medium: 200 ms  
-- Hard: 150 ms  
+✅ Pause Mode
+- Press P to pause the game
+- Draws a custom pause “||” overlay
+- BGM continues
+- Press P to resume
 
-## C. Board + Falling Columns — 35% (CORE)
-
-### C1. Board Data Structure — 5% (CORE)
-- [X] Board = 6×13 bytes
-- [X] `0 = empty`, nonzero = color index
-
-### C2. Falling & Next Column Data — 5% (CORE)
-- [X] Track `current_x`, `current_y`, 3 gem colors
-- [X] Next preview: `next_col0/1/2`
-- [X] `game_init` resets board and score
-
-### C3. Gravity Timer — 5% (CORE)
-- [X] Track `last_drop_time`
-- [X] Drop when Δt ≥ `gravity_ms`
-
-### C4. Movement & Permute — 10% (CORE)
-- [X] Left/right movement + collision
-- [X] Down = soft drop
-- [X] Rotate = cycle 3 gems
-
-### C5. Collision & Locking — 5% (CORE)
-- [X] If cannot fall → lock gems
-- [X] Trigger match/clear
-- [X] Spawn next column
-
-### C6. Rendering Columns & Board — 5% (CORE)
-- [X] Draw board
-- [X] Draw falling column
-- [X] Draw next preview
-- [X] Draw score
+<img width="700" height="500" alt="Screenshot 2025-11-25 at 17 20 49" src="https://github.com/user-attachments/assets/5b1e91ed-0b78-4f13-95f4-3c68ec9d9355" />
 
 
-## D. Matching, Clearing, End Conditions — 15% (PLUS/CORE-ish)
-
-### D1. Match Detection (3+ in a row) — 7% (PLUS)
-- [X] Detect vertical, horizontal, `/` diagonal, `\` diagonal
-
-### D2. Clearing & Gravity — 5% (PLUS)
-- [X] Clear matched cells
-- [X] Drop gems downward
-- [X] Allow chains
-
-### D3. Score & Win Condition — 3% (CORE-ish)
-- [ ] Score increments per gem
-- [ ] Win if board cleared or score threshold reached
+✅ Randomized Gameplay
+- Uses syscall-based RNG + LCG fallback
+- Randomizes current + preview columns
 
 
-## E. Polish, States, Audio — 15% (PLUS/BONUS)
-
-### E1. Game Over State — 5% (PLUS)
-- [ ] Triggered when new column cannot spawn
-- [ ] Draw game-over screen
-
-### E2. Game Win State — 4% (BONUS)
-- [ ] Draw win screen
-- [ ] Wait for Enter or q
-
-### E3. Global Quit Key — 3% (PLUS)
-- [ ] `'q'` exits in any state
-
-### E4. BGM System — 3% (BONUS)
-- [ ] Implement `music_init` and `music_step`
-- [ ] Non-blocking MIDI-style playback
+🚧 Remaining Work / Known Issues
+- Score display is not yet rendered on the screen
+- Game Over screen works, but needs polish
+- Minor graphic overdraw issues may occur in rare edge cases
+- Further optimizations possible for sprite blitting and chain-gravity redraws
 
 
-## Summary
+🧩 Project Structure
 
-**To pass:**  
-- Complete all items in **A + B + C**  
-- Include basic match or clean game-over logic  
+Core Engine
+- state_dispatch — top-level state machine
+- get_key — non-blocking keyboard input
+- music_update — virtual-time MIDI driver
+- paint_screen_indexed — universal framebuffer blitter
 
-**To achieve full Sega-style fidelity:**  
-- Full match logic  
-- Chain clearing  
-- Smooth rotation  
-- Win/lose screens  
-- Background music  
+Gameplay
+- game_init
+- game_loop
+- game_update_gravity
+- try_gravity_fall
+- lock_current_column
+
+Board Logic
+- process_matches_and_gravity
+- scan_all_matches + check_line_3
+- apply_gravity_to_board
+
+Graphics
+- Full suite of sprite painters
+- Preview and falling gem renderers
+- Arrow blitters
+- Menu background painters
