@@ -36,6 +36,7 @@
       .eqv KEY_DOWN   0x73         # 's'
       .eqv KEY_LEFT   0x61         # 'a'
       .eqv KEY_RIGHT  0x64         # 'd'
+      .eqv KEY_p      0x70         # 'p'
       
       # Framebuffer & keyboard
       .eqv FB_BASE    0x10008000
@@ -73,6 +74,7 @@
     
       .eqv INST_PIANO   0
       .eqv VOL_DEFAULT  100
+  
     ############################################################
     # Datas
     ############################################################
@@ -12713,7 +12715,115 @@
           .word 490, 69, 380
           .word 3146, 57, 424
           .word -1, 0, 0   # sentinel
-  
+
+        ################################################################################################################
+        ##                                            BGM Coin_Filthy                                                 ## 
+        ################################################################################################################
+          Coin_Filthy:
+            .word 28, 52, 114
+            .word 0, 61, 1318
+            .word 0, 81, 229
+            .word 115, 52, 372
+            .word 115, 57, 487
+            .word 0, 81, 258
+            .word 258, 49, 831
+            .word 0, 52, 1204
+            .word 0, 81, 487
+            .word 229, 57, 774
+            .word 115, 78, 716
+            .word 114, 50, 487
+            .word 0, 59, 114
+            .word 115, 59, 1605
+            .word 143, 55, 458
+            .word 230, 47, 1089
+            .word 0, 50, 258
+            .word 0, 79, 286
+            .word 114, 78, 1060
+            .word 115, 55, 1060
+            .word 0, 76, 1032
+            .word 29, 50, 1175
+            .word 115, 74, 745
+            .word 114, 73, 487
+            .word 230, 52, 143
+            .word 0, 57, 487
+            .word 143, 52, 344
+            .word 115, 73, 573
+            .word 114, 54, 946
+            .word 0, 61, 974
+            .word 115, 52, 716
+            .word 0, 57, 1290
+            .word 115, 74, 831
+            .word 114, 59, 1261
+            .word 0, 76, 974
+            .word 258, 55, 1347
+            .word 230, 45, 1261
+            .word 0, 52, 1462
+            .word 487, 78, 487
+            .word 230, 54, 114
+            .word 114, 54, 372
+            .word 144, 78, 745
+            .word 114, 50, 1060
+            .word 115, 54, 716
+            .word 115, 79, 831
+            .word 114, 57, 258
+            .word 0, 81, 602
+            .word 258, 57, 716
+            .word 230, 54, 1347
+            .word 115, 81, 544
+            .word 114, 50, 1060
+            .word 0, 79, 1175
+            .word 144, 78, 802
+            .word 114, 49, 487
+            .word 0, 57, 1462
+            .word 488, 49, 1519
+            .word 0, 52, 1978
+            .word 0, 81, 1032
+            .word 458, 45, 1662
+            .word 0, 50, 1662
+            .word 0, 78, 1576
+            .word 975, 59, 716
+            .word 0, 79, 229
+            .word 230, 79, 745
+            .word 229, 55, 745
+            .word 143, 78, 344
+            .word 115, 59, 487
+            .word 0, 76, 487
+            .word 115, 81, 372
+            .word 114, 57, 258
+            .word 0, 78, 258
+            .word 258, 55, 659
+            .word 230, 52, 1060
+            .word 0, 73, 487
+            .word 258, 54, 1146
+            .word 229, 73, 258
+            .word 230, 57, 258
+            .word 28, 73, 1261
+            .word 115, 74, 1032
+            .word 115, 49, 1806
+            .word 0, 57, 946
+            .word 0, 76, 1462
+            .word 716, 78, 1204
+            .word 230, 52, 1462
+            .word 0, 57, 1290
+            .word 487, 59, 1204
+            .word 0, 81, 1175
+            .word 230, 61, 745
+            .word 258, 54, 1605
+            .word 0, 62, 974
+            .word 0, 78, 602
+            .word 487, 61, 1806
+            .word 115, 78, 974
+            .word 114, 59, 1347
+            .word 0, 76, 1060
+            .word 115, 74, 802
+            .word 115, 57, 2007
+            .word 0, 73, 2408
+            .word 717, 54, 258
+            .word 0, 74, 258
+            .word 258, 54, 2379
+            .word 0, 74, 1720
+            .word -1, 0, 0   # sentinel
+      
   ###############################################################################################################
   
   ###############################################################################################################
@@ -12786,6 +12896,10 @@
       
           li   $t1, STATE_PLAY
           beq  $t0, $t1, game_loop
+          nop
+
+          li    $t1, STATE_GAME_OVER
+          beq   $t0, $t1, game_over_loop
           nop
       
           # Fallback: unknown state → just exit (or loop)
@@ -12976,7 +13090,7 @@
       ###########################################################
       main_menu_arcade:
           # default gravity if player chose Arcade directly
-          li   $t2, 400
+          li   $t2, 150
           sw   $t2, gravity_ms
       
           # Set state to PLAY
@@ -13168,19 +13282,19 @@
       
       # Gravity Settings by Different Level and then Jump to Start Game
       diff_set_normal:
-          li   $t2, 400          # ms between drops at start
+          li   $t2, 150          # ms between drops at start
           sw   $t2, gravity_ms
           j    diff_start_game
           nop
       
       diff_set_medium:
-          li   $t2, 200
+          li   $t2, 100
           sw   $t2, gravity_ms
           j    diff_start_game
           nop
       
       diff_set_hard:
-          li   $t2, 100
+          li   $t2, 75
           sw   $t2, gravity_ms
           j    diff_start_game
           nop
@@ -13230,7 +13344,7 @@
         #  - Waits a bit
         #  - Draws the normal game board
         #  - Sets tempo for gameplay
-        #  - Returns to caller (diff_start_game / main_menu_arcade)
+        #  - [NEW] Switches BGM to 'Coin_Filthy'
         ############################################################
           start_game_sequence:
             addiu $sp, $sp, -4
@@ -13252,10 +13366,12 @@
             # 4. Switch to gameplay tempo (7/2)
             jal   music_set_game_tempo
             nop
-        
-            # (optionally) draw initial frame later when we add init_columns
-            # jal   game_draw_frame
-            # nop
+    
+            la    $t0, melody_events    # Load address of game music
+            sw    $t0, music_ptr        # Set as current track
+            
+            lw    $t1, music_now
+            sw    $t1, music_next_time
         
             lw    $ra, 0($sp)
             addiu $sp, $sp, 4
@@ -13294,14 +13410,6 @@
             la    $a0, next_col_gems
             jal   fill_column_random
             nop
-  
-            # # init gravity timers: fall_next_time = now + gravity_ms
-            # li    $v0, SYS_TIME
-            # syscall                      # v0 = now (ms)
-            # move  $t0, $v0
-            # lw    $t1, gravity_ms
-            # addu  $t2, $t0, $t1
-            # sw    $t2, fall_next_time
   
             # sw    $zero, lock_deadline   # no lock pending yet
             # init gravity timers: fall_next_time = music_now + gravity_ms
@@ -13379,6 +13487,11 @@
             # Q → exit
             li   $t2, KEY_q
             beq  $v0, $t2, exit_game
+            nop
+
+            # P → pause
+            li   $t2, KEY_p
+            beq  $v0, $t2, pause_game_routine
             nop
         
             # W → permutating gems
@@ -13682,7 +13795,7 @@
             addiu $t0, $t0, 1
             sw    $t0, fall_row_bot
         
-            # optional: if you want S to "cancel" any lock timer:
+
             sw    $zero, lock_deadline
         
         gem_no_down:
@@ -13839,96 +13952,73 @@
             jr    $ra
             nop
   
+
         ############################################################
         # lock_current_column(now_ms in a0)
-        #  - Writes top/mid/bot gems into board_gems
-        #  - Promotes next_col_gems → current_col_gems
-        #  - Fills new next_col_gems
-        #  - Resets fall position & timers
-        #  - Redraws board + new falling column + preview
         ############################################################
         lock_current_column:
             addiu $sp, $sp, -4
             sw    $ra, 0($sp)
         
-            # keep now_ms in t9 (don't reuse t9 after this)
             move  $t9, $a0              # now_ms
         
-            ################################################
-            #Read current position + gem IDs
-            ################################################
-            lw    $t0, fall_col         # col
-            lw    $t1, fall_row_bot     # bottom row
+            # 1. Write current gems to board
+            lw    $t0, fall_col         
+            lw    $t1, fall_row_bot     
         
             la    $t7, current_col_gems
-            lw    $t4, 0($t7)           # top gem ID
-            lw    $t5, 4($t7)           # mid gem ID
-            lw    $t6, 8($t7)           # bottom gem ID
+            lw    $t4, 0($t7)           # top
+            lw    $t5, 4($t7)           # mid
+            lw    $t6, 8($t7)           # bot
         
-            li    $t2, BOARD_COLS       # t2 = BOARD_COLS
-            li    $t3, BOTTOM_ROW       # t3 = BOTTOM_ROW
+            li    $t2, BOARD_COLS       
+            li    $t3, BOTTOM_ROW       
         
-            ################################################
-            # Helper: store gem at (row, col) if
-            # 0 <= row <= BOTTOM_ROW
-            # Uses: t0(col), t1(bottom), t2(BOARD_COLS),
-            #       t3(BOTTOM_ROW), t4..t6(gemIDs), t7,t8 scratch
-            ################################################
-        
-            # ---- bottom gem at row = bottom (t1), gem = t6 ----
-            move  $t8, $t1              # row = bottom
+            # Bottom Gem
+            move  $t8, $t1              
             bltz  $t8, lcc_skip_bot
             nop
             bgt   $t8, $t3, lcc_skip_bot
             nop
-        
-            mul   $t7, $t8, $t2         # row * BOARD_COLS
-            addu  $t7, $t7, $t0         # + col
-            sll   $t7, $t7, 2           # *4 bytes
-        
+            mul   $t7, $t8, $t2         
+            addu  $t7, $t7, $t0         
+            sll   $t7, $t7, 2           
             la    $t8, board_gems
             addu  $t8, $t8, $t7
-            sw    $t6, 0($t8)           # store bottom gem
+            sw    $t6, 0($t8)           
         lcc_skip_bot:
         
-            # ---- mid gem at row = bottom - 1, gem = t5 ----
-            addiu $t8, $t1, -1          # row = bottom - 1
+            # Mid Gem
+            addiu $t8, $t1, -1          
             bltz  $t8, lcc_skip_mid
             nop
             bgt   $t8, $t3, lcc_skip_mid
             nop
-        
             mul   $t7, $t8, $t2
             addu  $t7, $t7, $t0
             sll   $t7, $t7, 2
-        
             la    $t8, board_gems
             addu  $t8, $t8, $t7
-            sw    $t5, 0($t8)           # store mid gem
+            sw    $t5, 0($t8)           
         lcc_skip_mid:
         
-            # ---- top gem at row = bottom - 2, gem = t4 ----
-            addiu $t8, $t1, -2          # row = bottom - 2
+            # Top Gem
+            addiu $t8, $t1, -2          
             bltz  $t8, lcc_skip_top
             nop
             bgt   $t8, $t3, lcc_skip_top
             nop
-        
             mul   $t7, $t8, $t2
             addu  $t7, $t7, $t0
             sll   $t7, $t7, 2
-        
             la    $t8, board_gems
             addu  $t8, $t8, $t7
-            sw    $t4, 0($t8)           # store top gem
+            sw    $t4, 0($t8)           
         lcc_skip_top:
         
-            ################################################
-            # 2. Promote NEXT column → CURRENT column
-            ################################################
+            # 2. Promote Next -> Current
             la    $t0, next_col_gems
             la    $t1, current_col_gems
-        
             lw    $t2, 0($t0)
             sw    $t2, 0($t1)
             lw    $t2, 4($t0)
@@ -13936,39 +14026,59 @@
             lw    $t2, 8($t0)
             sw    $t2, 8($t1)
         
-            # New random NEXT column
+            # Generate new Next
             la    $a0, next_col_gems
             jal   fill_column_random
             nop
         
-            ################################################
-            # 3. Reset falling position (center, bottom=2)
-            ################################################
+            # 3. Reset Fall Position (Center)
             li    $t0, BOARD_COLS
-            srl   $t0, $t0, 1           # center col
+            srl   $t0, $t0, 1           # Center col (3)
             sw    $t0, fall_col
         
-            li    $t1, 2
+            li    $t1, 2                # Start at row 2
             sw    $t1, fall_row_bot
         
-            ################################################
-            # 4. Reset timers
-            ################################################
-            sw    $zero, lock_deadline  # out of lock window now
-        
+            # 4. Increase Gravity (Speed Up)
             lw    $t2, gravity_ms
-            addu  $t3, $t9, $t2         # now_ms + gravity_ms
+            li    $t3, 100              # Cap speed at 100ms
+            ble   $t2, $t3, lcc_skip_speed
+            nop
+            addiu $t2, $t2, -25         # -25ms faster per piece
+            sw    $t2, gravity_ms
+        lcc_skip_speed:
+        
+            # 5. Reset Timers
+            sw    $zero, lock_deadline  
+            lw    $t2, gravity_ms       
+            addu  $t3, $t9, $t2         
             sw    $t3, fall_next_time
         
-            #################################################
-            # 5. CHECK MATCHES & GRAVITY (Added)
-            #################################################
+            # 6. Run Elimination Logic
             jal   process_matches_and_gravity
             nop
+        
+            # 7. GAME OVER CHECK
+            # Check board_gems[2][3] (Row 2, Col 3). If not empty, lose.
+            # Offset = (2 * 6 + 3) * 4 = 60 bytes
+            la    $t0, board_gems
+            lw    $t1, 60($t0)          
+            
+            li    $t2, GEM_EMPTY
+            beq   $t1, $t2, lcc_safe_continue
+            nop
+        
 
-            #################################################
-            # 6. Redraw board + new falling + preview
-            #################################################
+            li    $t0, STATE_GAME_OVER
+            sw    $t0, game_state
+            
+            lw    $ra, 0($sp)
+            addiu $sp, $sp, 4
+            jr    $ra
+            nop
+        
+        lcc_safe_continue:
+            # 8. Redraw board
             jal   game_draw_frame
             nop
         
@@ -13976,6 +14086,63 @@
             addiu $sp, $sp, 4
             jr    $ra
             nop
+    
+
+      ############################################################
+      # game_over_loop
+      #  - Waits for 'q' to exit.
+      #  - Waits for 'Enter' to return to Main Menu.
+      ############################################################
+      game_over_loop:
+          jal   get_key
+          nop
+      
+          # 1. Check for 'q' -> Exit
+          li    $t0, KEY_q
+          beq   $v0, $t0, exit_game
+          nop
+      
+          # 2. Check for 'Enter' -> Go to Main Menu
+          li    $t0, KEY_ENTER
+          beq   $v0, $t0, go_to_main_screen
+          nop
+      
+          # Small sleep to save CPU
+          li    $v0, 32
+          li    $a0, 50
+          syscall
+      
+          j     game_over_loop
+          nop
+      
+      ############################################################
+      # go_to_main_screen
+      #  - Resets state to MAIN_MENU
+      #  - Resets music to Menu Theme
+      #  - Redraws the menu
+      #  - Jumps back to dispatcher
+      ############################################################
+      go_to_main_screen:
+          # 1. Set state to MAIN_MENU
+          li    $t0, STATE_MAIN_MENU
+          sw    $t0, game_state
+      
+          # 2. Reset Music to Menu Theme (Coin_Filthy)
+          jal   music_init
+          nop
+      
+          # 3. Redraw Main Menu & Arrow
+          jal   draw_menu
+          nop
+          jal   draw_main_menu_arrow
+          nop
+      
+          # 4. Reset Menu Selection to Top (Optional)
+          sw    $zero, main_menu_sel
+      
+          # 5. Jump to State Dispatcher
+          j     state_dispatch
+          nop
     
     ###############################################################################################################
     #                                                                                                            ##
@@ -14015,14 +14182,13 @@
     ###############################################################################################################
       ############################################################
       # music_init
-      #   - Initialize music pointer and virtual time
+      #   - Initialize music pointer to Menu BGM (Coin_Filthy)
       ############################################################
       music_init:
-          # save caller's $ra (main)
           addiu $sp, $sp, -4
           sw    $ra, 0($sp)
-      
-          la   $t0, melody_events
+
+          la   $t0, Coin_Filthy      
           sw   $t0, music_ptr
       
           li   $t1, 0
@@ -14032,7 +14198,6 @@
           jal  music_set_menu_tempo
           nop
       
-          # restore caller's $ra and return to main
           lw    $ra, 0($sp)
           addiu $sp, $sp, 4
           jr   $ra
@@ -14056,7 +14221,6 @@
       #       sentinel: delta_ms = -1
       ############################################################
       music_update:
-          # Small sleep to pace (real) time – you can keep 10ms here
           li   $v0, SYS_SLEEP         # 32
           li   $a0, 10                # 10 ms
           syscall
@@ -15190,7 +15354,6 @@
       
       # ==============================================================================
       # check_line_3
-      # FIXED: Uses $s registers ($s0-$s5) to hold coords/deltas so they survive calls.
       # ==============================================================================
       check_line_3:
           addiu $sp, $sp, -32     # Save ra and s0-s5
@@ -15354,7 +15517,6 @@
       
       # ==============================================================================
       # apply_gravity_to_board
-      # FIXED: Uses $s1 (dest) and $s2 (src) to persist across calls.
       # ==============================================================================
       apply_gravity_to_board:
           addiu $sp, $sp, -16     # Save ra, s0, s1, s2
@@ -15443,9 +15605,103 @@
     
     ###############################################################################################################
     #                                                                                                            ##
-    #                                          Game Exit Instruction                                             ##   
+    #                                       Game Exit/Pause Instruction                                          ##   
     #                                                                                                            ##
     ###############################################################################################################
+
+      ############################################################
+      # pause_game_routine
+      #  - Draws "||" symbol
+      #  - Enters loop waiting for 'p'
+      ############################################################
+      pause_game_routine:
+          # 1. Draw Pause Symbol (||) on top of current frame
+          jal  draw_pause_overlay
+          nop
+      
+      pause_loop_wait:
+          # Keep music playing? (Yes, standard behavior)
+          jal  music_update
+          nop
+      
+          # Check input
+          jal  get_key
+          nop
+      
+          # If 'p' -> resume
+          li   $t0, KEY_p
+          beq  $v0, $t0, pause_resume
+          nop
+      
+          # If 'q' -> exit
+          li   $t0, KEY_q
+          beq  $v0, $t0, exit_game
+          nop
+      
+          # Sleep a bit to save CPU
+          li   $v0, 32
+          li   $a0, 50
+          syscall
+      
+          j    pause_loop_wait
+          nop
+      
+      pause_resume:
+          # Redraw the actual game frame (removes the pause symbol)
+          jal  game_draw_frame
+          nop
+          
+          # Jump back to game loop
+          j    game_loop
+          nop
+      
+      ############################################################
+      # draw_pause_overlay
+      #  - Draws a pause symbol (||) using 8x8 blocks
+      #  - Center screen is approx (160, 120)
+      #  - Reuses 'draw_arrow_block_8x8' (white block)
+      ############################################################
+      draw_pause_overlay:
+          addiu $sp, $sp, -4
+          sw    $ra, 0($sp)
+      
+          # Left Bar (x=145)
+          li    $a0, 145      # x
+          li    $a1, 100      # y1
+          jal   draw_arrow_block_8x8
+          nop
+          
+          li    $a0, 145
+          li    $a1, 110      # y2
+          jal   draw_arrow_block_8x8
+          nop
+      
+          li    $a0, 145
+          li    $a1, 120      # y3
+          jal   draw_arrow_block_8x8
+          nop
+      
+          # Right Bar (x=165)
+          li    $a0, 165      # x
+          li    $a1, 100      # y1
+          jal   draw_arrow_block_8x8
+          nop
+      
+          li    $a0, 165
+          li    $a1, 110      # y2
+          jal   draw_arrow_block_8x8
+          nop
+      
+          li    $a0, 165
+          li    $a1, 120      # y3
+          jal   draw_arrow_block_8x8
+          nop
+      
+          lw    $ra, 0($sp)
+          addiu $sp, $sp, 4
+          jr    $ra
+          nop
+          
       ############################################################
       # exit_game
       # Simple infinite loop "exit"
