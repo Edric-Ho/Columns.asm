@@ -34,7 +34,7 @@ Gravity speeds up as the game progresses.
 - Difficulty menu (Normal / Medium / Hard / Extreme)
 - Cursor arrows drawn dynamically (8×8 and 3×3 blitters)
   
-<img width="700" height="500" alt="Main Menu" src="image/mainMenu.png" />
+<img width="700" height="500" alt="Main Menu" src="images/mainMenu.png" />
 
 <img width="700" height="500" alt="Difficulty Selection Menu" src="images/diffMenu.png" />
 
@@ -46,7 +46,7 @@ Gravity speeds up as the game progresses.
 - Working gravity system (auto-drop)
 - Accelerating gravity (speeds up −25ms per piece down to a cap)
   
-<img width="700" height="500" alt="In Game" src="inGame.png" />
+<img width="700" height="500" alt="In Game" src="images/inGame.png" />
 
 ✅ Matching + Clearing System
 - Scans board for 3-in-a-row:
