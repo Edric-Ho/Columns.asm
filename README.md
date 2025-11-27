@@ -45,7 +45,7 @@ Gravity speeds up as the game progresses.
 - Fully fixed horizontal + vertical collision
 - Working gravity system (auto-drop)
 - Accelerating gravity (speeds up −25ms per piece down to a cap)
-- 
+  
 <img width="700" height="500" alt="Screenshot 2025-11-25 at 17 20 25" src="https://github.com/user-attachments/assets/bca47812-0944-4997-beba-b15fdbbef198" />
 
 ✅ Matching + Clearing System
@@ -93,14 +93,14 @@ Gravity speeds up as the game progresses.
 - Randomizes current + preview columns
 
 
-🚧 Remaining Work / Known Issues
+## 🚧 Remaining Work / Known Issues
 - Score display is not yet rendered on the screen
 - Game Over screen works, but needs polish
 - Minor graphic overdraw issues may occur in rare edge cases
 - Further optimizations possible for sprite blitting and chain-gravity redraws
 
 
-🧩 Project Structure
+## 🧩 Project Structure
 
 Core Engine
 - state_dispatch — top-level state machine
