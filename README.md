@@ -2,7 +2,7 @@
 Columns.asm is a from-scratch recreation of SEGA’s Columns, built entirely in raw MIPS assembly for the Saturn/MARS simulator.
 This project implements a complete falling-gem puzzle engine, including menus, BGM, sprite rendering, matching logic, gravity, collision, and a state-machine architecture, all without high-level libraries. It is a full game written at the bare-metal level.
 
-<img width="700" height="500" alt="Screenshot 2025-11-25 at 17 19 51" src="https://github.com/user-attachments/assets/a3ee14ce-6cd6-4164-90dc-fefe9c3d4530" />
+<img width="700" height="500" alt="Home Screen" src="images/homeScreen.png" />
 
 ## 🎮 How to Play
 
@@ -34,9 +34,9 @@ Gravity speeds up as the game progresses.
 - Difficulty menu (Normal / Medium / Hard / Extreme)
 - Cursor arrows drawn dynamically (8×8 and 3×3 blitters)
   
-<img width="700" height="500" alt="Screenshot 2025-11-25 at 17 20 02" src="https://github.com/user-attachments/assets/626c6321-5e3e-46b0-bd2f-8874db18e70d" />
+<img width="700" height="500" alt="Main Menu" src="image/mainMenu.png" />
 
-<img width="700" height="500" alt="Screenshot 2025-11-25 at 17 20 11" src="https://github.com/user-attachments/assets/38877144-fe82-4beb-8ad1-cd5562b145dd" />
+<img width="700" height="500" alt="Difficulty Selection Menu" src="images/diffMenu.png" />
 
 ✅ Gameplay Core
 - Falling 3-gem column
@@ -46,7 +46,7 @@ Gravity speeds up as the game progresses.
 - Working gravity system (auto-drop)
 - Accelerating gravity (speeds up −25ms per piece down to a cap)
   
-<img width="700" height="500" alt="Screenshot 2025-11-25 at 17 20 25" src="https://github.com/user-attachments/assets/bca47812-0944-4997-beba-b15fdbbef198" />
+<img width="700" height="500" alt="In Game" src="inGame.png" />
 
 ✅ Matching + Clearing System
 - Scans board for 3-in-a-row:
@@ -85,7 +85,7 @@ Gravity speeds up as the game progresses.
 - BGM continues
 - Press P to resume
 
-<img width="700" height="500" alt="Screenshot 2025-11-25 at 17 20 49" src="https://github.com/user-attachments/assets/5b1e91ed-0b78-4f13-95f4-3c68ec9d9355" />
+<img width="700" height="500" alt="Game Paused" src="images/gamePaused.png" />
 
 
 ✅ Randomized Gameplay
