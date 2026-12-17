@@ -1,127 +1,68 @@
-# 🎮 Columns.asm 🎮 
-Columns.asm is a from-scratch recreation of SEGA’s Columns, built entirely in raw MIPS assembly for the Saturn/MARS simulator.
-This project implements a complete falling-gem puzzle engine, including menus, BGM, sprite rendering, matching logic, gravity, collision, and a state-machine architecture, all without high-level libraries. It is a full game written at the bare-metal level.
+# Columns.asm
 
-<img width="700" height="500" alt="Home Screen" src="images/homeScreen.png" />
+A falling-gem puzzle game written in MIPS assembly for the University of Toronto's CSC258 final project. Inspired by SEGA's *Columns*, the game includes a framebuffer renderer, keyboard input, match detection, cascading gravity, and MIDI background music.
 
-## 🎮 How to Play
+![Title screen](images/homeScreen.png)
 
-You control a vertical stack of three falling gems. Move and rotate the column to match 3+ gems horizontally, vertically, or diagonally.
+## Gameplay
 
-Controls (Gameplay):
-- A — Move left
-- D — Move right
-- S — Soft-drop
-- W — Rotate gems
-- P — Pause / Resume
-- Q — Quit game
-- Enter — Confirm selections / start game
+Move a vertical column of three gems across the board and cycle their order to line up three or more matching gems horizontally, vertically, or diagonally. Cleared gems leave gaps that are filled by gravity, which can trigger additional matches. The game ends when the board can no longer accommodate a new column.
 
-Goal:
-Score points by clearing matches and surviving until the board fills up.
-Gravity speeds up as the game progresses.
+![Gameplay](images/inGame.png)
 
+### Controls
 
-## 🌟 Current Features
+| Key | Menus | Gameplay |
+| --- | --- | --- |
+| **W** | Move selection up | Cycle the gems in the falling column |
+| **S** | Move selection down | Move the column down |
+| **A** | — | Move left |
+| **D** | — | Move right |
+| **Enter** | Confirm selection | — |
+| **P** | — | Pause or resume |
+| **Q** | Quit | Quit |
 
-✅ Full Game State Machine
-- Title → Main Menu → Difficulty → Gameplay → Game Over → Back to Menu
-- All transitions implemented via dispatcher (state_dispatch).
+The main menu offers arcade play and a difficulty selection. Difficulty changes the falling speed, and the speed increases as play progresses.
 
-✅ Complete Menu System
-- Title screen (press Enter to start)
-- Main menu: Arcade / Difficulty
-- Difficulty menu (Normal / Medium / Hard / Extreme)
-- Cursor arrows drawn dynamically (8×8 and 3×3 blitters)
-  
-<img width="700" height="500" alt="Main Menu" src="images/mainMenu.png" />
+| Main menu | Difficulty selection |
+| --- | --- |
+| ![Main menu](images/mainMenu.png) | ![Difficulty selection](images/diffMenu.png) |
 
-<img width="700" height="500" alt="Difficulty Selection Menu" src="images/diffMenu.png" />
+## Implementation
 
-✅ Gameplay Core
-- Falling 3-gem column
-- Preview gem column (next piece)
-- Movement, rotation, soft-drop
-- Fully fixed horizontal + vertical collision
-- Working gravity system (auto-drop)
-- Accelerating gravity (speeds up −25ms per piece down to a cap)
-  
-<img width="700" height="500" alt="In Game" src="images/inGame.png" />
+The game is organized into routines in a single assembly source file.
 
-✅ Matching + Clearing System
-- Scans board for 3-in-a-row:
-- Horizontal
-- Vertical
-- Diagonal ↘
-- Diagonal ↙
-- Clears gems
-- Applies gravity to remaining pieces
-- Supports chain reactions (recursive match cycles)
-- Updates score (10 pts per gem cleared)
+| Area | Routines and behavior |
+| --- | --- |
+| Game states | `state_dispatch` routes execution to the title, menus, gameplay, and game-over loops. |
+| Input | `get_key` polls the memory-mapped keyboard. |
+| Movement | `game_update_gravity`, `try_gravity_fall`, and `lock_current_column` manage falling and placement. |
+| Board logic | `scan_all_matches` finds lines of gems. `process_matches_and_gravity` clears matches and repeats after `apply_gravity_to_board`. |
+| Graphics | Palette-based blitting draws screens, the 6-column by 13-row board, and gem sprites to the framebuffer. |
+| Audio | `music_update` advances MIDI events using a virtual clock. |
 
-✅ Visual Systems
-- Full framebuffer drawing at 0x10008000
-- Indexed palette blitting for:
-- Title screen
-- Main menu
-- Difficulty menu
-- Game board
-- Gem rendering (14×15 sprite blitter)
-- Preview gem rendering
-- Game Over screen + return to main menu
+## Running the project
 
-✅ Audio / BGM
-- Virtual-time MIDI engine using SYS_MIDI
-- Menu BGM: Coin_Filthy
-- Gameplay BGM: melody_events
-- Tempo system with adjustable numerator/denominator
-- Menus: 5/4 tempo
-- Gameplay: 7/2 tempo
-- Non-blocking music update every frame
+1. Open the assembly source in the course's Saturn/MARS-compatible simulator environment. The source filename in this repository has a trailing space after `.asm`.
+2. Configure the bitmap display for a 320 × 240 framebuffer at `0x10008000` and connect the memory-mapped keyboard. The simulator must support the MIPS time, MIDI, sleep, and random-number syscalls used by the program.
+3. Assemble and run the source, then press **Enter** on the title screen. Use **W** and **S** to navigate the menus.
 
-✅ Pause Mode
-- Press P to pause the game
-- Draws a custom pause “||” overlay
-- BGM continues
-- Press P to resume
+The source assumes the memory layout and simulator services used during development. Other MIPS simulators may require configuration changes.
 
-<img width="700" height="500" alt="Game Paused" src="images/gamePaused.png" />
+## Repository contents
 
+- [`Columns_v1.asm `](./Columns_v1.asm%20) contains the game, sprite data, and music events.
+- `images/` contains screenshots of the title screen, menus, gameplay, and pause overlay.
 
-✅ Randomized Gameplay
-- Uses syscall-based RNG + LCG fallback
-- Randomizes current + preview columns
+## Known limitations
 
+- The score is tracked internally, and the on-screen score display remains unfinished.
+- The game-over screen and occasional graphical overdraw may need polish.
 
-## 🚧 Remaining Work / Known Issues
-- Score display is not yet rendered on the screen
-- Game Over screen works, but needs polish
-- Minor graphic overdraw issues may occur in rare edge cases
-- Further optimizations possible for sprite blitting and chain-gravity redraws
+## Copyright and academic use
 
+Copyright © 2025 Edric-Ho. All rights reserved for the original code and original project assets.
 
-## 🧩 Project Structure
+This project is published for portfolio and educational viewing. No license to reuse or redistribute the original work is granted unless explicitly stated. Follow your institution's academic integrity rules when referring to this source.
 
-Core Engine
-- state_dispatch — top-level state machine
-- get_key — non-blocking keyboard input
-- music_update — virtual-time MIDI driver
-- paint_screen_indexed — universal framebuffer blitter
-
-Gameplay
-- game_init
-- game_loop
-- game_update_gravity
-- try_gravity_fall
-- lock_current_column
-
-Board Logic
-- process_matches_and_gravity
-- scan_all_matches + check_line_3
-- apply_gravity_to_board
-
-Graphics
-- Full suite of sprite painters
-- Preview and falling gem renderers
-- Arrow blitters
-- Menu background painters
+*Columns* and associated trademarks belong to their respective owners. Third-party artwork and music, where present, remain subject to their respective rights. This project is unaffiliated with SEGA.
